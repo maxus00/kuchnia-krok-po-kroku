@@ -1,5 +1,5 @@
 'use strict';
-const ROOT=new URL('./',self.registration.scope),PREFIX='kuchnia-static:'+ROOT.pathname+':',CACHE=PREFIX+'v2-24d83b4820cd0910';
+const ROOT=new URL('./',self.registration.scope),PREFIX='kuchnia-static:'+ROOT.pathname+':',CACHE=PREFIX+'v3-338407ad81b66756';
 const ASSETS=["index.html", "app.mjs", "recipes.mjs", "manifest.webmanifest", "icon-192.png", "icon-512.png"].map(x=>new URL(x,ROOT).href),OPTIONAL=["pdf.min.mjs", "pdf.worker.min.mjs", "PDFJS-LICENSE.txt"].map(x=>new URL(x,ROOT).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))));

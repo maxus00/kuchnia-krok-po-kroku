@@ -102,4 +102,30 @@ export function mergeRecipes(current,incoming){
  return out;
 }
 export function normalizeCommand(raw){return tidy(raw).toLocaleLowerCase("pl").replace(/[.,!?;:]+$/g,"").replace(/\s+/g," ").replace(/^o\s+k(?:ej)?$/,"ok")}
-export function commandKind(raw){const c=normalizeCommand(raw);if(["stop","zatrzymaj","zatrzymaj lektora","pauza"].includes(c))return "stop";if(["zacznij od nowa","od nowa","od początku","zacznij od początku"].includes(c))return "restart";if(["ok","okej","okay","dalej","daj dalej","następny","następny składnik","następny krok","kolejny krok","kolejny składnik","przejdź dalej","gotowe"].includes(c))return "next";if(["wznów","czytaj","powtórz","jeszcze raz","uruchom"].includes(c))return "repeat";if(["składniki","przeczytaj składniki"].includes(c))return "ingredients";if(["rozpocznij przygotowanie","zacznij gotowanie","przygotowanie","rozpocznij gotowanie"].includes(c))return "cooking";if(["wstecz","poprzedni krok","poprzedni składnik","cofnij"].includes(c))return "previous";return "";}
+export function commandKind(raw){const c=normalizeCommand(raw);if(["stop","zatrzymaj","zatrzymaj lektora","pauza"].includes(c))return "stop";if(["zacznij od nowa","od nowa","od początku","zacznij od początku"].includes(c))return "restart";if(["dodaj uwagę","dodaj uwage","dodaj notatkę","dodaj komentarz"].includes(c))return "note";if(["dodaj poprawkę","dodaj poprawke","poprawka"].includes(c))return "correction";if(["ok","okej","okay","dalej","daj dalej","następny","następny składnik","następny krok","kolejny krok","kolejny składnik","przejdź dalej","gotowe"].includes(c))return "next";if(["wznów","czytaj","powtórz","jeszcze raz","uruchom"].includes(c))return "repeat";if(["składniki","przeczytaj składniki"].includes(c))return "ingredients";if(["rozpocznij przygotowanie","zacznij gotowanie","przygotowanie","rozpocznij gotowanie"].includes(c))return "cooking";if(["wstecz","poprzedni krok","poprzedni składnik","cofnij"].includes(c))return "previous";return "";}
+export const NOTE_KEY="kuchnia:practice-notes:v3";
+export function targetFor(recipe,kind,index=0){
+ if(kind==="ingredient"&&recipe.ingredients[index]){
+   const item=recipe.ingredients[index],signature=formatIngredient(item);
+   return {type:kind,index,signature,label:"Składnik "+(index+1)+": "+[item.amount,item.name].filter(Boolean).join(" ")};
+ }
+ if(kind==="step"&&recipe.steps[index]){
+   const s=recipe.steps[index];
+   return {type:kind,index,signature:formatStep(s),label:"Krok "+(index+1)+": "+s.title};
+ }
+ return {type:"general",index:0,signature:"general",label:"Cały przepis"};
+}
+export function normalizeNote(n,validRecipes){
+ const text=typeof n?.text==="string"?n.text.trim().slice(0,4000):"";
+ if(!n||!text||typeof n.id!=="string"||!/^note-[a-z0-9-]{1,80}$/i.test(n.id)||typeof n.recipeId!=="string"||!validRecipes.has(n.recipeId)||!["general","ingredient","step"].includes(n.target?.type)||!["comment","correction"].includes(n.kind))throw Error("Nieprawidłowa notatka w kopii.");
+ const signature=typeof n.target.signature==="string"?n.target.signature.slice(0,8200):"";
+ if(!signature)throw Error("Brak powiązania notatki.");
+ return {id:n.id,recipeId:n.recipeId,kind:n.kind,text,target:{type:n.target.type,index:Number.isInteger(n.target.index)?Math.max(0,Math.min(99,n.target.index)):0,signature,label:String(n.target.label||"").slice(0,250)},created:typeof n.created==="string"?n.created.slice(0,30):"",updated:typeof n.updated==="string"?n.updated.slice(0,30):""};
+}
+export function mergeNotes(current,incoming,validRecipes){
+ if(!Array.isArray(incoming)||incoming.length>1000)throw Error("Kopia ma za dużo notatek.");
+ const incomingValid=incoming.map(n=>normalizeNote(n,validRecipes)),out=current.slice(),ids=new Set(out.map(n=>n.id));
+ for(const n of incomingValid){if(!ids.has(n.id)){out.push(n);ids.add(n.id)}}
+ if(out.length>1000)throw Error("Osiągnięto limit 1000 notatek.");
+ return out;
+}
