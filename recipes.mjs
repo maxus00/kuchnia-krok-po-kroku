@@ -27,6 +27,31 @@ export const ORIGINAL = {
 };
 ORIGINAL.notice="Cukier, mąkę i mleko do zaczynu pobierz z odmierzonych składników, nie przygotowuj dodatkowej ilości. Zachowaj białka z trzech żółtek; możesz użyć ich zamiast dodatkowego jajka do smarowania.";
 ORIGINAL.original=true;
+export const LEGACY_ORIGINAL_STEPS=ORIGINAL.steps.map(x=>({...x}));
+export const LEGACY_STEP_TO_NEW=[0,5,6,8,13,15,18];
+const originalSteps=[
+ {title:"Przygotuj drożdże",instruction:"Umieść świeże drożdże w garnuszku.",ingredient:1},
+ {title:"Dodaj cukier do zaczynu",instruction:"Dodaj do drożdży odrobinę odmierzonego cukru.",ingredient:3,partial:true,note:"Nie używaj całego cukru."},
+ {title:"Rozetrzyj drożdże",instruction:"Rozetrzyj drożdże z cukrem."},
+ {title:"Dodaj mąkę do zaczynu",instruction:"Dodaj odmierzoną część mąki do zaczynu.",ingredient:0,partial:true,portionQuantity:"2–3 łyżki"},
+ {title:"Rozrób zaczyn mlekiem",instruction:"Rozrób zaczyn ciepłym mlekiem do konsystencji gęstej śmietany.",ingredient:2,partial:true,note:"Mleko ma być ciepłe, nie gorące."},
+ {title:"Odstaw zaczyn",instruction:"Zostaw zaczyn w ciepłym miejscu do wyrośnięcia.",note:"Poczekaj, aż wyraźnie zwiększy objętość."},
+ {title:"Wsyp mąkę do miski",instruction:"Wsyp pozostałą mąkę tortową do dużej miski.",ingredient:0,partial:true},
+ {title:"Dodaj sól",instruction:"Dodaj szczyptę soli i wymieszaj z mąką.",ingredient:7},
+ {title:"Dodaj całe jajka",instruction:"Dodaj całe jajka rozmiaru L.",ingredient:6},
+ {title:"Dodaj żółtka",instruction:"Dodaj żółtka.",ingredient:5,note:"Zachowaj oddzielone białka do ewentualnego posmarowania rogalików."},
+ {title:"Dodaj zwykły cukier",instruction:"Dodaj pozostały cukier.",ingredient:3,partial:true},
+ {title:"Dodaj wanilię",instruction:"Dodaj wanilię lub cukier waniliowy.",ingredient:8},
+ {title:"Dodaj aromat cytrynowy",instruction:"Dodaj skórkę cytrynową lub aromat cytrynowy.",ingredient:9},
+ {title:"Wlej wyrośnięty zaczyn",instruction:"Wlej do miski wyrośnięty zaczyn."},
+ {title:"Dodaj tłuszcz",instruction:"Dodaj roztopiony, wystudzony tłuszcz.",ingredient:4,note:"Tłuszcz nie powinien być gorący."},
+ {title:"Rozpocznij wyrabianie",instruction:"Zacznij wyrabiać ciasto."},
+ {title:"Dodawaj mleko",instruction:"Podczas wyrabiania dodawaj powoli pozostałe ciepłe mleko.",ingredient:2,partial:true,note:"Nie wlewaj od razu całości; dodawaj w miarę potrzeby."},
+ {title:"Dobrze wyrób ciasto",instruction:"Wyrabiaj dalej, aż ciasto będzie dobrze wyrobione."},
+ {title:"Odstaw ciasto do wyrośnięcia",instruction:"Odstaw dobrze wyrobione ciasto do wyrośnięcia, aż podwoi swoją objętość.",note:"Ma zwiększyć objętość o 100%, czyli być dwa razy większe niż na początku."}
+];
+ORIGINAL.ingredients=ORIGINAL.ingredients.map((x,i)=>({...x,rid:"orig-ing-"+(i+1)}));
+ORIGINAL.steps=originalSteps.map((x,i)=>({...x,rid:"orig-step-"+(i+1)}));
 export const LIMITS={recipes:100,ingredients:100,steps:100,source:150000,field:4000,title:160};
 const tidy=x=>String(x??"").trim();
 const noteSplit=x=>{const [first,...rest]=tidy(x).split("|");return [tidy(first),tidy(rest.join("|"))]};
@@ -75,7 +100,7 @@ export function parseRecipe(text){
    if(section==="steps"){const cleaned=l.replace(/^teraz\s+(?:przepis|przygotowanie)\s*[:.]?\s*/iu,"");const pieces=cleaned.split(/\s+(?=\d+[.)]\s)/).map(tidy).filter(Boolean);if(pieces.length===1&&pieces[0].length>100&&!/^\d+[.)]\s/.test(pieces[0]))steps.push(...pieces[0].split(/(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ])/u));else steps.push(...pieces)}
    if(section==="notes")notes.push(l);
  }
- return {title:title||"",ingredients:ingredients.slice(0,LIMITS.ingredients).map(x=>x.replace(/^[-•*]\s*/,"")),steps:steps.slice(0,LIMITS.steps).map((x,i)=>formatStep(stepLine(x,i))),notice:notes.join("\n")};
+ return {title:title||"",ingredients:ingredients.slice(0,LIMITS.ingredients).map(x=>x.replace(/^[-•*]\s*/,"")),steps:steps.flatMap(splitExplicitActions).slice(0,LIMITS.steps).map((x,i)=>formatStep(stepLine(x,i))),notice:notes.join("\n")};
 }
 export function editorRecipe({id,title,ingredients,steps,notice,complete=true}){
  const cleanTitle=tidy(title).slice(0,LIMITS.title);
@@ -83,14 +108,14 @@ export function editorRecipe({id,title,ingredients,steps,notice,complete=true}){
  const ing=rows(ingredients,LIMITS.ingredients).map(ingredientLine).filter(x=>x.name);
  const st=rows(steps,LIMITS.steps).map(stepLine).filter(x=>x.instruction);
  if(!cleanTitle||!ing.length||!st.length)throw Error("Podaj nazwę, co najmniej jeden składnik i jeden krok.");
- return {id,title:cleanTitle,ingredients:ing,steps:st,notice:tidy(notice).slice(0,LIMITS.field),complete};
+ return ensureRowIds({id,title:cleanTitle,ingredients:ing,steps:st,notice:tidy(notice).slice(0,LIMITS.field),complete});
 }
 export function formatIngredient(i){return [i.amount,i.name].filter(Boolean).join(" ")+(i.note?" | "+i.note:"")}
 export function formatStep(s){return s.instruction+(s.note?" | "+s.note:"")}
 export function validateRecipe(r){
  if(!r||typeof r!=="object"||typeof r.id!=="string"||!/^user-[a-z0-9-]{1,80}$/i.test(r.id)||!tidy(r.title)||!Array.isArray(r.ingredients)||!Array.isArray(r.steps)||!r.ingredients.length||!r.steps.length||r.ingredients.length>LIMITS.ingredients||r.steps.length>LIMITS.steps)throw Error("Nieprawidłowy przepis w kopii.");
  const str=x=>typeof x==="string"?x.slice(0,LIMITS.field):"";
- return {id:r.id,title:str(r.title).slice(0,LIMITS.title),ingredients:r.ingredients.map(i=>({amount:str(i?.amount),name:str(i?.name),note:str(i?.note)})).filter(i=>i.name),steps:r.steps.map((s,i)=>({title:str(s?.title)||"Etap "+(i+1),instruction:str(s?.instruction),note:str(s?.note)})).filter(s=>s.instruction),notice:str(r.notice),complete:r.complete!==false};
+ return ensureRowIds({id:r.id,title:str(r.title).slice(0,LIMITS.title),ingredients:r.ingredients.map(i=>({rid:validRid(i?.rid)?i.rid:undefined,amount:str(i?.amount),name:str(i?.name),note:str(i?.note)})).filter(i=>i.name),steps:r.steps.map((s,i)=>({rid:validRid(s?.rid)?s.rid:undefined,title:str(s?.title)||"Etap "+(i+1),instruction:str(s?.instruction),note:str(s?.note)})).filter(s=>s.instruction),notice:str(r.notice),complete:r.complete!==false});
 }
 export function mergeRecipes(current,incoming){
  if(!Array.isArray(incoming)||incoming.length>LIMITS.recipes)throw Error("Kopia ma nieprawidłową liczbę przepisów.");
@@ -107,11 +132,11 @@ export const NOTE_KEY="kuchnia:practice-notes:v3";
 export function targetFor(recipe,kind,index=0){
  if(kind==="ingredient"&&recipe.ingredients[index]){
    const item=recipe.ingredients[index],signature=formatIngredient(item);
-   return {type:kind,index,signature,label:"Składnik "+(index+1)+": "+[item.amount,item.name].filter(Boolean).join(" ")};
+   return {type:kind,index,signature,rowId:item.rid,label:"Składnik "+(index+1)+": "+[item.amount,item.name].filter(Boolean).join(" ")};
  }
  if(kind==="step"&&recipe.steps[index]){
    const s=recipe.steps[index];
-   return {type:kind,index,signature:formatStep(s),label:"Krok "+(index+1)+": "+s.title};
+   return {type:kind,index,signature:formatStep(s),rowId:s.rid,label:"Krok "+(index+1)+": "+s.title};
  }
  return {type:"general",index:0,signature:"general",label:"Cały przepis"};
 }
@@ -120,7 +145,7 @@ export function normalizeNote(n,validRecipes){
  if(!n||!text||typeof n.id!=="string"||!/^note-[a-z0-9-]{1,80}$/i.test(n.id)||typeof n.recipeId!=="string"||!validRecipes.has(n.recipeId)||!["general","ingredient","step"].includes(n.target?.type)||!["comment","correction"].includes(n.kind))throw Error("Nieprawidłowa notatka w kopii.");
  const signature=typeof n.target.signature==="string"?n.target.signature.slice(0,8200):"";
  if(!signature)throw Error("Brak powiązania notatki.");
- return {id:n.id,recipeId:n.recipeId,kind:n.kind,text,target:{type:n.target.type,index:Number.isInteger(n.target.index)?Math.max(0,Math.min(99,n.target.index)):0,signature,label:String(n.target.label||"").slice(0,250)},created:typeof n.created==="string"?n.created.slice(0,30):"",updated:typeof n.updated==="string"?n.updated.slice(0,30):""};
+ return {id:n.id,recipeId:n.recipeId,kind:n.kind,text,target:{type:n.target.type,index:Number.isInteger(n.target.index)?Math.max(0,Math.min(99,n.target.index)):0,signature,rowId:validRid(n.target.rowId)?n.target.rowId:"",review:n.target.review===true,label:String(n.target.label||"").slice(0,250)},created:typeof n.created==="string"?n.created.slice(0,30):"",updated:typeof n.updated==="string"?n.updated.slice(0,30):""};
 }
 export function mergeNotes(current,incoming,validRecipes){
  if(!Array.isArray(incoming)||incoming.length>1000)throw Error("Kopia ma za dużo notatek.");
@@ -128,4 +153,41 @@ export function mergeNotes(current,incoming,validRecipes){
  for(const n of incomingValid){if(!ids.has(n.id)){out.push(n);ids.add(n.id)}}
  if(out.length>1000)throw Error("Osiągnięto limit 1000 notatek.");
  return out;
+}
+
+function validRid(x){return typeof x==="string"&&/^[a-z0-9-]{1,120}$/i.test(x)}
+function makeRid(){return "row-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))}
+export function ensureRowIds(r){
+ for(const [type,rows] of [["ing",r.ingredients],["step",r.steps]]){const used=new Set();rows.forEach((v,i)=>{let rid=validRid(v.rid)?v.rid:"legacy-"+type+"-"+(i+1);if(used.has(rid))rid=makeRid();v.rid=rid;used.add(rid)})}return r
+}
+export function preserveRowIds(oldRecipe,newRecipe){
+ for(const [kind,fn] of [["ingredients",formatIngredient],["steps",formatStep]]){
+   const old=oldRecipe[kind],next=newRecipe[kind];const a=old.map(fn),b=next.map(fn);const assigned=new Set();
+   const sameLength=a.length===b.length,changes=sameLength?a.reduce((n,x,i)=>n+(x!==b[i]),0):0;
+   if(sameLength&&changes<=1){next.forEach((row,i)=>{row.rid=old[i].rid;assigned.add(row.rid)});continue}
+   next.forEach((row,i)=>{const exact=a.flatMap((x,j)=>x===b[i]?[j]:[]);if(exact.length===1&&b.filter(x=>x===b[i]).length===1&&!assigned.has(old[exact[0]].rid)){row.rid=old[exact[0]].rid;assigned.add(row.rid)}else{row.rid=makeRid();assigned.add(row.rid)}})
+ }return newRecipe
+}
+export function migrateNoteTargets(notes,recipes){
+ const by=new Map(recipes.map(r=>[r.id,r]));
+ return notes.map(n=>{if(n.target.type==="general")return n;const r=by.get(n.recipeId);if(!r)return n;const rows=n.target.type==="ingredient"?r.ingredients:r.steps;const fn=n.target.type==="ingredient"?formatIngredient:formatStep;const id=n.target.rowId;
+   if(id){const index=rows.findIndex(x=>x.rid===id);return index>=0?{...n,target:{...targetFor(r,n.target.type,index),review:false}}:{...n,target:{...n.target,review:true}}}
+   if(n.target.review)return n;
+   const matches=rows.flatMap((row,index)=>fn(row)===n.target.signature?[index]:[]);
+   if(matches.length===1)return {...n,target:{...targetFor(r,n.target.type,matches[0]),review:false}};
+   return {...n,target:{...n.target,review:true}};
+ })
+}
+
+export function splitExplicitActions(raw){
+ const s=String(raw).trim();
+ if(s.includes("|"))return [s];
+ const strip=s.replace(/^\d+[.)]\s*/,"");
+ const m=strip.match(/^(Dodaj|Wsyp|Wlej|Włóż)\s+(.+?)[.]?$/iu);
+ if(!m||/[.!?;]\s+/.test(m[2]))return [s];
+ const body=m[2];
+ if(/\b(?:wymieszaj|wyrabiaj|gotuj|aż|następnie|potem|odstaw|przez|razem|stopniowo|uważaj|lub|albo)\b/iu.test(body))return [s];
+ const parts=body.split(/,\s+(?!\d)|\s+i\s+/iu).map(x=>x.trim()).filter(Boolean);
+ if(parts.length<2||parts.length>10||parts.some(x=>x.length>90))return [s];
+ return parts.map(x=>m[1]+" "+x.replace(/^dodaj\s+/iu,"").replace(/\.$/,"")+".");
 }
