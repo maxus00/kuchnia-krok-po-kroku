@@ -1,3 +1,4 @@
+import {ingredientQuantityPrefix} from "./calc.mjs";
 export const ORIGINAL = {
   id:"rogaliki-drozdzowe",
   title:"Rogaliki z ciasta drożdżowego",
@@ -52,14 +53,26 @@ const originalSteps=[
 ];
 ORIGINAL.ingredients=ORIGINAL.ingredients.map((x,i)=>({...x,rid:"orig-ing-"+(i+1)}));
 ORIGINAL.steps=originalSteps.map((x,i)=>({...x,rid:"orig-step-"+(i+1)}));
+export const V4_STEP_IDS=ORIGINAL.steps.map(s=>s.rid);
+ORIGINAL.steps.unshift({rid:"orig-step-prep-fat",title:"Roztop tłuszcz",instruction:"Roztop odmierzoną porcję tłuszczu.",ingredient:4,note:"Od razu odstaw do wystudzenia. W tym czasie przygotuj pozostałe składniki i zaczyn."});
+const ingredientNames=["mąki tortowej","świeżych drożdży","mleka","cukru","tłuszczu","żółtek","jajek, rozmiar L","soli","wanilii lub cukru waniliowego","skórki cytrynowej lub aromatu cytrynowego","jajka do posmarowania rogalików"];
+ORIGINAL.ingredients.forEach((item,i)=>{item.name=ingredientNames[i]});
+export const V5_ORIGINAL_ID=ORIGINAL.id;
+
 export const LIMITS={recipes:100,ingredients:100,steps:100,source:150000,field:4000,title:160};
 const tidy=x=>String(x??"").trim();
 const noteSplit=x=>{const [first,...rest]=tidy(x).split("|");return [tidy(first),tidy(rest.join("|"))]};
 export function ingredientLine(line){
  const [first,note]=noteSplit(line);
  const s=first.replace(/^\s*[-•●▪*]\s*/,"");
- const m=s.match(/^((?:(?:ok\.?|około|okolo)\s+)?(?:\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?|[¼½¾⅓⅔])(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?(?:\s*(?:kg|dag|dkg|g|mg|ml|l|łyżeczki?|łyżeczek|łyżki?|łyżek|szklanki?|szklanek|szt\.?|sztuki|sztuk|opakowania?|opakowań|ząbki?|ząbków))?)(?:\s+)(.+)$/iu) || s.match(/^(szczypta|do smaku)\s+(.+)$/iu);
+ const m=ingredientQuantityPrefix(s);
  const out=m?{amount:m[1],name:m[2],note}:{amount:"",name:s,note};
+ // Only correct a few unambiguous forms; never guess broader ingredient substitutions.
+ if(/^szczypta$/iu.test(out.amount)){
+   const salt={"sól":"soli","sól morska":"soli morskiej","sól himalajska":"soli himalajskiej"};
+   const corrected=salt[out.name.toLocaleLowerCase("pl")];if(corrected)out.name=corrected;
+ }
+
  return out;
 }
 export function stepLine(line,i){
@@ -112,10 +125,18 @@ export function editorRecipe({id,title,ingredients,steps,notice,complete=true}){
 }
 export function formatIngredient(i){return [i.amount,i.name].filter(Boolean).join(" ")+(i.note?" | "+i.note:"")}
 export function formatStep(s){return s.instruction+(s.note?" | "+s.note:"")}
-export function validateRecipe(r){
- if(!r||typeof r!=="object"||typeof r.id!=="string"||!/^user-[a-z0-9-]{1,80}$/i.test(r.id)||!tidy(r.title)||!Array.isArray(r.ingredients)||!Array.isArray(r.steps)||!r.ingredients.length||!r.steps.length||r.ingredients.length>LIMITS.ingredients||r.steps.length>LIMITS.steps)throw Error("Nieprawidłowy przepis w kopii.");
+export function validateRecipe(r,allowOriginal=false){
+ if(!r||typeof r!=="object"||typeof r.id!=="string"||!(/^user-[a-z0-9-]{1,80}$/i.test(r.id)||allowOriginal&&r.id===ORIGINAL.id)||!tidy(r.title)||!Array.isArray(r.ingredients)||!Array.isArray(r.steps)||!r.ingredients.length||!r.steps.length||r.ingredients.length>LIMITS.ingredients||r.steps.length>LIMITS.steps)throw Error("Nieprawidłowy przepis w kopii.");
  const str=x=>typeof x==="string"?x.slice(0,LIMITS.field):"";
- return ensureRowIds({id:r.id,title:str(r.title).slice(0,LIMITS.title),ingredients:r.ingredients.map(i=>({rid:validRid(i?.rid)?i.rid:undefined,amount:str(i?.amount),name:str(i?.name),note:str(i?.note)})).filter(i=>i.name),steps:r.steps.map((s,i)=>({rid:validRid(s?.rid)?s.rid:undefined,title:str(s?.title)||"Etap "+(i+1),instruction:str(s?.instruction),note:str(s?.note)})).filter(s=>s.instruction),notice:str(r.notice),complete:r.complete!==false});
+ const ingredients=r.ingredients.map(i=>({rid:validRid(i?.rid)?i.rid:undefined,amount:str(i?.amount),name:str(i?.name),note:str(i?.note)}));
+ if(ingredients.some(i=>!i.name))throw Error("Składnik nie ma nazwy.");
+ const steps=r.steps.map((s,i)=>{const out={rid:validRid(s?.rid)?s.rid:undefined,title:str(s?.title)||"Etap "+(i+1),instruction:str(s?.instruction),note:str(s?.note)};
+   if(Number.isInteger(s?.ingredient)&&s.ingredient>=0&&s.ingredient<ingredients.length){out.ingredient=s.ingredient;out.partial=s.partial===true;if(typeof s.portionQuantity==="string"&&s.portionQuantity)out.portionQuantity=str(s.portionQuantity)}
+   return out});
+ if(steps.some(s=>!s.instruction))throw Error("Krok nie ma opisu.");
+ const out=ensureRowIds({id:r.id,title:str(r.title).slice(0,LIMITS.title),ingredients,steps,notice:str(r.notice),complete:r.complete!==false});
+ if(allowOriginal&&r.id===ORIGINAL.id){out.original=true;out.revised=true;}
+ return out;
 }
 export function mergeRecipes(current,incoming){
  if(!Array.isArray(incoming)||incoming.length>LIMITS.recipes)throw Error("Kopia ma nieprawidłową liczbę przepisów.");
@@ -166,7 +187,12 @@ export function preserveRowIds(oldRecipe,newRecipe){
    const sameLength=a.length===b.length,changes=sameLength?a.reduce((n,x,i)=>n+(x!==b[i]),0):0;
    if(sameLength&&changes<=1){next.forEach((row,i)=>{row.rid=old[i].rid;assigned.add(row.rid)});continue}
    next.forEach((row,i)=>{const exact=a.flatMap((x,j)=>x===b[i]?[j]:[]);if(exact.length===1&&b.filter(x=>x===b[i]).length===1&&!assigned.has(old[exact[0]].rid)){row.rid=old[exact[0]].rid;assigned.add(row.rid)}else{row.rid=makeRid();assigned.add(row.rid)}})
- }return newRecipe
+ }
+ const oldSteps=new Map(oldRecipe.steps.map(s=>[s.rid,s]));
+ for(const step of newRecipe.steps){const old=oldSteps.get(step.rid);if(!old)continue;step.title=old.title;
+   if(Number.isInteger(old.ingredient)){const rid=oldRecipe.ingredients[old.ingredient]?.rid;const i=newRecipe.ingredients.findIndex(x=>x.rid===rid);if(i>=0){step.ingredient=i;step.partial=old.partial===true;if(old.portionQuantity)step.portionQuantity=old.portionQuantity;}}
+ }
+ return newRecipe
 }
 export function migrateNoteTargets(notes,recipes){
  const by=new Map(recipes.map(r=>[r.id,r]));
@@ -190,4 +216,37 @@ export function splitExplicitActions(raw){
  const parts=body.split(/,\s+(?!\d)|\s+i\s+/iu).map(x=>x.trim()).filter(Boolean);
  if(parts.length<2||parts.length>10||parts.some(x=>x.length>90))return [s];
  return parts.map(x=>m[1]+" "+x.replace(/^dodaj\s+/iu,"").replace(/\.$/,"")+".");
+}
+
+
+export function editRecipePosition(r,kind,index,action,fields={},destination=index){
+ const key=kind==="step"?"steps":kind==="ingredient"?"ingredients":null;
+ if(!key||!r[key][index])throw Error("Nie znaleziono pozycji.");
+ const copy={...r,ingredients:r.ingredients.map(row=>({...row})),steps:r.steps.map(row=>({...row}))};
+ const rows=copy[key],old=rows[index];
+ if(action==="move"){
+   if(!Number.isInteger(destination)||destination<0||destination>=rows.length)throw Error("Nieprawidłowa pozycja docelowa.");
+   rows.splice(index,1);rows.splice(destination,0,old);
+ }else{
+   const next=kind==="step"?{title:tidy(fields.title).slice(0,160),instruction:tidy(fields.instruction).slice(0,LIMITS.field),note:tidy(fields.note).slice(0,LIMITS.field)}:{amount:tidy(fields.amount).slice(0,160),name:tidy(fields.name).slice(0,LIMITS.field),note:tidy(fields.note).slice(0,LIMITS.field)};
+   if(kind==="step"?(!next.title||!next.instruction):!next.name)throw Error(kind==="step"?"Wpisz tytuł i opis kroku.":"Wpisz nazwę składnika.");
+   if(action==="edit")rows[index]={...old,...next};
+   else if(action==="insert"){if(rows.length>=LIMITS[key])throw Error("Osiągnięto limit pozycji.");rows.splice(index+1,0,{...next,rid:makeRid()});}
+   else throw Error("Nieprawidłowa operacja.");
+ }
+ if(kind==="ingredient")for(const step of copy.steps){if(!Number.isInteger(step.ingredient))continue;const rid=r.ingredients[step.ingredient]?.rid;const linked=copy.ingredients.findIndex(x=>x.rid===rid);if(linked<0)throw Error("Nie odnaleziono powiązanego składnika.");step.ingredient=linked;}
+ if(r.original)copy.revised=true;
+ return copy;
+}
+export function preservePositionState(oldRecipe,newRecipe,state){
+ const indexFor=(oldRows,newRows,index)=>{const rid=oldRows[index]?.rid;const i=newRows.findIndex(x=>x.rid===rid);return i>=0?i:0};
+ const checkedIds=new Set(state.checked.map(i=>oldRecipe.ingredients[i]?.rid));
+ const checked=newRecipe.ingredients.flatMap((row,i)=>checkedIds.has(row.rid)?[i]:[]);
+ // A newly inserted ingredient is not confirmed, even if the guided list was previously finished.
+ const added=newRecipe.ingredients.length>oldRecipe.ingredients.length;
+ return {...state,checked,step:indexFor(oldRecipe.steps,newRecipe.steps,state.step),ingredient:indexFor(oldRecipe.ingredients,newRecipe.ingredients,state.ingredient),guidedDone:state.guidedDone&&!added};
+}
+export function stepSpeechParts(recipe,index,quantity,notes=[]){
+ const step=recipe.steps[index];
+ return ["Krok "+(index+1)+". "+step.title,step.instruction,quantity?"Ilość: "+quantity:"",step.note?"Uwaga. "+step.note:"",...notes].filter(Boolean);
 }
