@@ -1,6 +1,6 @@
 // Isolated three-way reconciliation prototype; NOT connected to production panel or storage.
-import {normalizeSnapshot} from './accounts-adapter.mjs?v=6.6.1';
-import {ORIGINAL} from './recipes.mjs?v=6.6.1';
+import {normalizeSnapshot} from './accounts-adapter.mjs?v=6.6.2';
+import {ORIGINAL} from './recipes.mjs?v=6.6.2';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
 const equal=(a,b)=>stable(a)===stable(b);

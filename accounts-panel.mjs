@@ -1,4 +1,4 @@
-import {HobbyAccounts,recordSelectionKey} from './accounts-client.mjs?v=6.6.1';
+import {HobbyAccounts,recordSelectionKey} from './accounts-client.mjs?v=6.6.2';
 const LABELS={kitchen:'Książka Kucharska',guitar:'Laboratorium gitarzysty',bikes:'Moje rowery'};
 const SHARE_FIELDS=Object.freeze({recipe:['title','name','ingredients','steps','servings','yield','yieldUnit','description','source','prepTime','cookTime'],instrument:['name','brand','maker','manufacturer','model','type','year','body','neck','fretboard','scaleLength','tuning','pickups','electronics','strings','finish','color','components','specification'],instrument_part:['name','brand','maker','manufacturer','model','type','position','partNumber','dimensions','specification','material','value'],bike:['name','brand','maker','manufacturer','model','type','year','frameSize','electric','wheelSize','frameMaterial','color','components','geometry','specification'],bike_part:['name','brand','maker','manufacturer','model','type','position','partNumber','dimensions','specification','material','value']});
 const FIELD_LABELS={title:'Tytuł',name:'Nazwa',ingredients:'Składniki',steps:'Kroki',brand:'Marka',maker:'Producent',manufacturer:'Producent',model:'Model',type:'Typ',year:'Rocznik',electric:'Elektryczny',frameSize:'Rozmiar ramy',components:'Komponenty',geometry:'Geometria',partNumber:'Numer części',dimensions:'Wymiary',specification:'Specyfikacja',position:'Pozycja',material:'Materiał',value:'Wartość',description:'Opis',source:'Źródło',yield:'Wydajność',yieldUnit:'Jednostka porcji',servings:'Liczba porcji',prepTime:'Czas przygotowania',cookTime:'Czas obróbki',body:'Korpus',neck:'Gryf',fretboard:'Podstrunnica',scaleLength:'Menzura',tuning:'Strój',pickups:'Przetworniki',electronics:'Elektronika',strings:'Struny',finish:'Wykończenie',color:'Kolor',frameMaterial:'Materiał ramy',wheelSize:'Rozmiar koła'};
@@ -67,8 +67,12 @@ export function mountAccountPanel({root,config,app,bridge,createClient=globalThi
   // profile RPC can admit this UID to the application. Do not trust a cached
   // profile, email claim, or a successful Google sign-in alone.
   let profile;
-  try{profile=await controller.getProfile();}catch(e){throw new Error('Tożsamość została potwierdzona, ale nie potwierdzono dostępu do aplikacji. Jeśli uczestniczysz w pilotażu, sprawdź uprawnienie u właściciela.');}
-  if(!profile||profile.id!==uid||typeof profile.email!=='string'||!profile.email||controller.state.mode!=='account'||controller.state.user?.id!==uid)throw new Error('Brak potwierdzonego profilu aplikacji dla tej tożsamości.');
+  try{profile=await controller.getProfile();}catch(e){
+   const code=typeof e?.code==='string'&&/^P(?:1|2|3-(?:400|401|403|404|429|500|502|503|504|HTTP)|4)$/.test(e.code)?e.code:'P0';
+   const explanation=code==='P1'?'Ponowne sprawdzenie sesji nie powiodło się.':code==='P2'?'Nie udało się połączyć z usługą profilu.':code==='P3-401'||code==='P3-403'?'Serwer odmówił dostępu do profilu.':code==='P4'?'Serwer nie zwrócił oczekiwanego profilu.':'Nie udało się potwierdzić profilu aplikacji.';
+   throw new Error('Tożsamość została potwierdzona, ale dostęp do aplikacji nie. '+explanation+' Kod: '+code+'.');
+  }
+  if(!profile||profile.id!==uid||typeof profile.email!=='string'||!profile.email||controller.state.mode!=='account'||controller.state.user?.id!==uid)throw new Error('Brak potwierdzonego profilu aplikacji dla tej tożsamości. Kod: P5.');
   return profile;
  }
  async function enterVerified(){

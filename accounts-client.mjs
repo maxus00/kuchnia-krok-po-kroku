@@ -18,6 +18,7 @@ export function validateConfig(config){
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.projectUrl||'')||!isPublishable(config.publishableKey))throw new Error('Nieprawidłowa publiczna konfiguracja kont. Nie używaj klucza serwisowego.');
  return Object.freeze({projectUrl:config.projectUrl,publishableKey:config.publishableKey,storageKey:'hobby-accounts-v1-'+new URL(config.projectUrl).hostname.split('.')[0]});
 }
+export class ProfileAccessError extends Error{constructor(code){super("Nie potwierdzono profilu aplikacji.");this.name="ProfileAccessError";this.code=code;}}
 export class AccountConflictError extends Error{constructor(){super('Dane zmieniły się na innym urządzeniu. Porównaj obie wersje; niczego nie nadpisaliśmy automatycznie.');this.name='AccountConflictError';}}
 export class AccountUnavailableError extends Error{constructor(msg='Zaloguj się, aby użyć konta. Gość ma wszystkie funkcje lokalne.') {super(msg);this.name='AccountUnavailableError';}}
 const domainKey=(r)=>JSON.stringify([r.kind,r.local_id]);
@@ -32,7 +33,12 @@ export class HobbyAccounts {
  #cfg;#app;#createClient;#fetch;#client=null;#subscription=null;#uid=null;#email=null;#epoch=0;#state='guest';#listeners=new Set();#plans=new Map();#authLocation;
  constructor({config,app,createClient,fetchImpl=globalThis.fetch,authLocation=globalThis.location}){
   if(!own(APP_PATHS,app))throw new Error('Unknown application');
-  this.#cfg=validateConfig(config);this.#app=app;this.#createClient=createClient;this.#fetch=fetchImpl;this.#authLocation=authLocation;
+  this.#cfg=validateConfig(config);this.#app=app;this.#createClient=createClient;
+  // Browser Window.fetch is a WebIDL method: storing it on a controller and
+  // invoking it as this.#fetch(...) gives an invalid receiver (Safari).
+  // Bind the browser implementation exactly as in the verified auth-test pilot.
+  this.#fetch=fetchImpl===globalThis.fetch?fetchImpl.bind(globalThis):(...args)=>fetchImpl(...args);
+  this.#authLocation=authLocation;
  }
  get app(){return this.#app;}
  get state(){return Object.freeze({mode:this.#state,configured:!!this.#cfg,user:this.#uid?{id:this.#uid,email:this.#email}:null});}
@@ -92,16 +98,18 @@ export class HobbyAccounts {
   finally{this.#subscription?.unsubscribe?.();this.#subscription=null;client.auth.stopAutoRefresh?.();this.#client=null;this.#drop();}}else this.#drop();
  }
  async #rpc(name,args){
-  const {uid,token,epoch}=await this.#verified();
+  let verified;
+  try{verified=await this.#verified();}catch(e){if(name==='hobby_my_profile')throw new ProfileAccessError('P1');throw e;}
+  const {uid,token,epoch}=verified;
   if(epoch!==this.#epoch||uid!==this.#uid)throw new AccountUnavailableError('Konto zostało zmienione.');
   // Direct REST with captured authenticated token; no anon fallback, no owner argument.
-  let response;try{response=await this.#fetch(this.#cfg.projectUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{'apikey':this.#cfg.publishableKey,'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(args),cache:'no-store',credentials:'omit',redirect:'error'});}catch{throw new Error('Brak potwierdzenia serwera. Przed ponowieniem sprawdź stan zapisów na koncie.');}
+  let response;try{response=await this.#fetch(this.#cfg.projectUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{'apikey':this.#cfg.publishableKey,'Authorization':'Bearer '+token,'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(args),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});}catch{if(name==='hobby_my_profile')throw new ProfileAccessError('P2');throw new Error('Brak potwierdzenia serwera. Przed ponowieniem sprawdź stan zapisów na koncie.');}
   const data=await response.json().catch(()=>null);
   if(epoch!==this.#epoch||uid!==this.#uid)throw new AccountUnavailableError('Wynik odrzucony: konto zostało zmienione.');
-  if(!response.ok){if(response.status===401)this.#drop();throw errorFromPayload(data,response.status);}
+  if(!response.ok){if(response.status===401)this.#drop();if(name==='hobby_my_profile')throw new ProfileAccessError('P3-'+([400,401,403,404,429,500,502,503,504].includes(response.status)?response.status:'HTTP'));throw errorFromPayload(data,response.status);}
   return data;
  }
- async getProfile(){const list=await this.#rpc('hobby_my_profile',{});return list?.[0]??null;}
+ async getProfile(){const list=await this.#rpc('hobby_my_profile',{});if(!Array.isArray(list)||list.length!==1)throw new ProfileAccessError('P4');return list[0];}
  async setDisplayName(name){if(typeof name!=='string'||name.length>80)throw new Error('Nieprawidłowa nazwa.');return this.#rpc('hobby_set_name',{p_name:name});}
  async rotateRecipientCode({confirmed=false}={}){if(!confirmed)throw new Error('Potwierdź zmianę kodu odbiorcy.');return this.#rpc('hobby_rotate_code',{});}
  async resolveRecipient(code){if(!uuid.test(code||''))throw new Error('Wpisz pełny kod odbiorcy.');const list=await this.#rpc('hobby_resolve_recipient',{p_code:code});return list?.[0]??null;}

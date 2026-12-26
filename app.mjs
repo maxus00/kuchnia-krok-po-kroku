@@ -1,13 +1,13 @@
-import {createScopedStorage,createKitchenAccountsBridge,recipeToShare,copySharedRecipeToBook} from "./accounts-adapter.mjs?v=6.6.1";
-import {mountAccountPanel} from "./accounts-panel.mjs?v=6.6.1";
-import {ACCOUNTS_CONFIG} from "./accounts-config.mjs?v=6.6.1";
-import {snapshotStore} from "./storage.mjs?v=6.6.1";
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.6.1";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.6.1";
+import {createScopedStorage,createKitchenAccountsBridge,recipeToShare,copySharedRecipeToBook} from "./accounts-adapter.mjs?v=6.6.2";
+import {mountAccountPanel} from "./accounts-panel.mjs?v=6.6.2";
+import {ACCOUNTS_CONFIG} from "./accounts-config.mjs?v=6.6.2";
+import {snapshotStore} from "./storage.mjs?v=6.6.2";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.6.2";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.6.2";
 // Only initialise against a complete, matching shell. Old PWA tabs can receive
 // newer modules during a service worker transition. Never touch stored recipes
 // until this guard has passed.
-const SHELL_VERSION = "6.6.1";
+const SHELL_VERSION = "6.6.2";
 const REQUIRED_IDS = ["accountsPanel","accountsScope","accountsLockMessage","kitchenWorkspace","allNotes", "applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "generalNotes", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPosition-edit", "guidedPosition-insert", "guidedPosition-move", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientPractice", "ingredientProgress", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteRecoveryDraft","noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionRecoveryDraft","positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNoThermometer", "stepNoThermometerText", "stepNote", "stepNoteText", "stepPosition-edit", "stepPosition-insert", "stepPosition-move", "stepPractice", "stepProgress", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "storageRecoveryDraft", "storageRecoveryProgress", "storageRecoveryRaw", "storageWarning", "storageWarningText", "tutorialDialog", "tutorialTitle", "tutorialIntro", "tutorialVideo", "tutorialStatus", "tutorialPlay", "tutorialClose", "tutorialHelp", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
 // Recovery export is read-only and only offered for nonempty, recognisable book data.
 // Keep the original raw data intact; do not seed, merge, or rewrite localStorage.
@@ -619,7 +619,7 @@ async function configuredSdk(){
  if(!ACCOUNTS_CONFIG.enabled)return undefined;
  if(typeof globalThis.supabase?.createClient==="function")return globalThis.supabase.createClient;
  await new Promise((resolve,reject)=>{
-  const script=document.createElement("script");script.src="./vendor/supabase-2.121.0.js?v=6.6.1";script.onload=resolve;script.onerror=()=>reject(Error("Brak lokalnego modułu logowania."));document.head.append(script);
+  const script=document.createElement("script");script.src="./vendor/supabase-2.121.0.js?v=6.6.2";script.onload=resolve;script.onerror=()=>reject(Error("Brak lokalnego modułu logowania."));document.head.append(script);
  });
  if(typeof globalThis.supabase?.createClient!=="function")throw Error("Nie udało się uruchomić modułu logowania.");
  return globalThis.supabase.createClient;

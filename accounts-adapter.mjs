@@ -1,7 +1,7 @@
-import {previewReconciliation,resolveReconciliation} from "./reconcile.mjs?v=6.6.1";
+import {previewReconciliation,resolveReconciliation} from "./reconcile.mjs?v=6.6.2";
 // Isolated provider-neutral prototype. No network, auth provider, or production secrets.
-import {ORIGINAL,SCHAB_ID,seedSchab,validateRecipe,normalizeNote,LIMITS} from "./recipes.mjs?v=6.6.1";
-import {validPortionConfig} from "./calc.mjs?v=6.6.1";
+import {ORIGINAL,SCHAB_ID,seedSchab,validateRecipe,normalizeNote,LIMITS} from "./recipes.mjs?v=6.6.2";
+import {validPortionConfig} from "./calc.mjs?v=6.6.2";
 const clone=value=>JSON.parse(JSON.stringify(value));
 const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const BOOK="kuchnia:book:v2", PREFIX="kuchnia:scoped:v1:", SNAP_FORMAT="kuchnia-snapshot", MAX_BYTES=5*1024*1024;
