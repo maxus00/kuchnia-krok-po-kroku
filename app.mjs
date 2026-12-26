@@ -1,10 +1,10 @@
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.3";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.3";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.4";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.4";
 // Only initialise against a complete, matching shell. Old PWA tabs can receive
 // newer modules during a service worker transition. Never touch stored recipes
 // until this guard has passed.
-const SHELL_VERSION = "6.3";
-const REQUIRED_IDS = ["applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteStatus", "noteText", "parseRecipe", "pdfFile", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNote", "stepNoteText", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
+const SHELL_VERSION = "6.4";
+const REQUIRED_IDS = ["applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepNoThermometer", "stepNoThermometerText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNote", "stepNoteText", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
 // Recovery export is read-only and only offered for nonempty, recognisable book data.
 // Keep the original raw data intact; do not seed, merge, or rewrite localStorage.
 function recoverySnapshot(){
@@ -100,7 +100,46 @@ function sayIngredient(){if(state.guidedDone)return;const item=recipe.ingredient
 function startIngredients(restart=false){stopSpeech();setTab("ingredients");if(restart||state.guidedDone){state.ingredient=0;state.guidedDone=false}state.guided=true;renderGuided();save();sayIngredient()}
 function advanceIngredient(read=true){if(!state.guided){startIngredients();return}if(state.guidedDone)return;stopSpeech();state.checked=[...new Set([...state.checked,state.ingredient])];if(state.ingredient===recipe.ingredients.length-1){state.guidedDone=true;renderGuided();updateIngredients();save();if(read)speak("To wszystkie składniki. Powiedz: rozpocznij przygotowanie, kiedy będziesz gotowy.");return}state.ingredient++;updateIngredients();renderGuided();save();if(read)sayIngredient()}
 function previousIngredient(){stopSpeech();if(state.guidedDone){state.guidedDone=false;}else if(state.ingredient>0)state.ingredient--;renderGuided();save();sayIngredient()}
-function renderStep(){const i=state.step,s=recipe.steps[i];$("stepLabel").textContent="Krok "+(i+1)+" z "+recipe.steps.length;$("stepMini").textContent=i===recipe.steps.length-1&&!recipe.complete?"Ostatni zapisany etap":"";$("stepTitle").textContent=s.title;$("stepInstruction").textContent=s.instruction;const q=stepAmount(s);$("stepQuantity").hidden=!q;$("stepQuantityText").textContent=q;$("stepNote").hidden=!s.note;$("stepNoteText").textContent=s.note||"";progress("stepProgress",i+1,recipe.steps.length);$("previous").disabled=i===0;$("next").disabled=i>=recipe.steps.length-1;$("next").textContent=i>=recipe.steps.length-1?(recipe.complete?"Ostatni krok":"Koniec zapisanej części"):"Dalej";for(const el of $("stepIndex").children)el.classList.toggle("active",Number(el.dataset.index)===i);renderNoteList("stepPractice",notesFor(targetFor(recipe,"step",i)))}
+const HEAT_GENERAL="Temperatury i czasu obróbki cieplnej nie mnożymy przez współczynnik porcji. Zależą m.in. od wielkości i grubości pojedynczych kawałków, naczynia oraz urządzenia. Sprawdź stopień gotowości właściwą metodą; nie tworzę szacunku czasu ani temperatury bez danych.";
+const SCHAB_HEAT_15="Dla jednego kawałka schabu około 1,5 kg: 180°C, grzanie góra–dół. Zacznij kontrolować termometrem po około 60–70 minutach, potem co 10–15 minut. Przy cieńszym kawałku lub kilku mniejszych zacznij wcześniej. Odkryj pod koniec, gdy mięso jest bliskie wymaganej temperatury. Mięso: minimum 63°C; nadzienie mające kontakt z surowym mięsem: 74°C. Po upieczeniu odstaw na około 10 minut (minimum 3 minuty po osiągnięciu 63°C w mięsie). Czas orientacyjny — decyduje temperatura, nie zegar.";
+function schabMassKg(){
+ if(recipe.id!==SCHAB_ID)return null;
+ const meat=recipe.ingredients.find(item=>item.rid==="schab-ing-1"&&/schab/iu.test(item.name));
+ const ref=reverseBaseline(meat),units={kg:1,g:.001,dag:.01,mg:.000001};
+ if(!ref||!Object.hasOwn(units,ref.unit))return null;
+ return ref.quantity*units[ref.unit]*currentFactor();
+}
+function cookingHeatAdvice(step=null){
+ const factor=currentFactor(),kg=schabMassKg(),scaled=Math.abs(factor-1)>1e-10;
+ const known15=kg!==null&&Math.abs(kg-1.5)<1e-8;
+ if(!scaled&&!known15)return "";
+ if(recipe.id!==SCHAB_ID){
+  if(step&&!/(?:piec|piek|smaż|gotuj|gotowa|grill|podgrz|paruj|dus[iz]|temperatur|rozgrzej|zapie|obróbk)/iu.test(step.title+" "+step.instruction))return "";
+  return HEAT_GENERAL;
+ }
+ if(step&&!["schab-step-heat","schab-step-covered","schab-step-uncovered","schab-step-check","schab-step-rest"].includes(step.rid))return "";
+ if(known15){
+  if(!step||step.rid==="schab-step-covered")return SCHAB_HEAT_15;
+  if(step.rid==="schab-step-heat")return "Dla około 1,5 kg pozostaw 180°C (góra–dół). Nie podnoś temperatury proporcjonalnie do ilości mięsa.";
+  if(step.rid==="schab-step-uncovered")return "Odkryj pod koniec, gdy mięso jest bliskie wymaganej temperatury. Nie dodawaj czasu z przepisu automatycznie; kontroluj termometrem.";
+  if(step.rid==="schab-step-check")return "Sprawdź po około 60–70 minutach pieczenia, potem co 10–15 minut. Przy cieńszym kawałku sprawdź wcześniej. Minimum 63°C w mięsie, 74°C w nadzieniu. Czas orientacyjny.";
+  if(step.rid==="schab-step-rest")return "Po osiągnięciu bezpiecznej temperatury odstaw na około 10 minut; minimum 3 minuty po osiągnięciu 63°C w mięsie.";
+ }
+ return "Czas w przepisie źródłowym dotyczy 1 kg schabu i jest orientacyjny; nie przeliczamy go liniowo. "+HEAT_GENERAL+" Dla tej receptury zachowaj 180°C (góra–dół) i kontroluj rzeczywistą temperaturę termometrem. Minimum 63°C w mięsie oraz 74°C w nadzieniu, następnie odpoczynek co najmniej 3 minuty.";
+}
+function noThermometerAdvice(step=null){
+ if(recipe.id!==SCHAB_ID||step&&!["schab-step-covered","schab-step-check"].includes(step.rid))return "";
+ const kg=schabMassKg(),known=kg!==null&&(Math.abs(kg-1)<1e-8||Math.abs(kg-1.5)<1e-8);
+ return (known?"Przy 180°C (góra–dół) po około 90 minutach pieczenia pod przykryciem skontroluj mięso; cieńszy kawałek sprawdź wcześniej. To moment kontroli, nie gwarancja gotowości. ":"Nie ustalam nowego czasu pieczenia dla tej ilości bez danych. ")+
+ "Natnij czystym nożem najgrubszą część. Mięso powinno być gorące na wskroś, bez surowych ani różowych fragmentów; środek nadzienia również powinien być parująco gorący. Klarowny sok jest tylko pomocniczą wskazówką i może być zabarwiony przez śliwki. Jeśli są wątpliwości, piecz dalej i sprawdzaj co 10–15 minut. Odkryj pod koniec, aby zrumienić. Wygląd, sok i czas nie dają pewności mikrobiologicznej — termometr jest najlepszym sposobem potwierdzenia temperatury mięsa i nadzienia.";
+}
+function useAdjustedBaseNote(step,advice){
+ // Suppress only the unchanged source timing note in the display/voice.
+ // User-editable recipe fields, personal notes and storage remain untouched.
+ if(!advice||recipe.id!==SCHAB_ID||step.rid!=="schab-step-covered"||Math.abs((schabMassKg()??0)-1.5)>1e-8)return false;
+ return step.note===SCHAB_SAMPLE.steps.find(item=>item.rid===step.rid)?.note;
+}
+function renderStep(){const i=state.step,s=recipe.steps[i];$("stepLabel").textContent="Krok "+(i+1)+" z "+recipe.steps.length;$("stepMini").textContent=i===recipe.steps.length-1&&!recipe.complete?"Ostatni zapisany etap":"";$("stepTitle").textContent=s.title;$("stepInstruction").textContent=s.instruction;const q=stepAmount(s);$("stepQuantity").hidden=!q;$("stepQuantityText").textContent=q;const heat=cookingHeatAdvice(s),baseNote=useAdjustedBaseNote(s,heat)?"":s.note;$("stepHeatAdvice").hidden=!heat;$("stepHeatText").textContent=heat;const noProbe=noThermometerAdvice(s);$("stepNoThermometer").hidden=!noProbe;$("stepNoThermometerText").textContent=noProbe;$("stepNote").hidden=!baseNote;$("stepNoteText").textContent=baseNote||"";progress("stepProgress",i+1,recipe.steps.length);$("previous").disabled=i===0;$("next").disabled=i>=recipe.steps.length-1;$("next").textContent=i>=recipe.steps.length-1?(recipe.complete?"Ostatni krok":"Koniec zapisanej części"):"Dalej";for(const el of $("stepIndex").children)el.classList.toggle("active",Number(el.dataset.index)===i);renderNoteList("stepPractice",notesFor(targetFor(recipe,"step",i)))}
 function goStep(i,read=true){if(i<0||i>=recipe.steps.length)return;stopSpeech();state.step=i;setTab("steps");renderStep();save();if(read&&state.auto)readStep()}
 function buildIndex(){$("stepIndex").replaceChildren();recipe.steps.forEach((s,i)=>{const b=document.createElement("button");b.type="button";b.dataset.index=i;b.textContent=i+1;b.title=s.title;b.setAttribute("aria-label","Krok "+(i+1)+": "+s.title);b.addEventListener("click",()=>goStep(i));$("stepIndex").append(b)})}
 function autoButton(){const b=$("toggleAuto");b.textContent="Auto-lektor: "+(state.auto?"wł.":"wył.");b.setAttribute("aria-pressed",String(state.auto))}
@@ -136,7 +175,11 @@ function speak(text){
  };
  play(0);
 }
-function readStep(){speak(stepSpeechParts(recipe,state.step,stepAmount(recipe.steps[state.step]),noteSpeechParts(targetFor(recipe,"step",state.step))))}
+function readStep(){
+ const step=recipe.steps[state.step],heat=cookingHeatAdvice(step),noProbe=$("stepNoThermometer").open?noThermometerAdvice(step):"";
+ const parts=stepSpeechParts(recipe,state.step,stepAmount(step),[...(heat?["Obróbka cieplna. "+heat]:[]),...(noProbe?["Bez termometru. "+noProbe]:[]),...noteSpeechParts(targetFor(recipe,"step",state.step))]);
+ speak(useAdjustedBaseNote(step,heat)?parts.filter(part=>part!=="Uwaga. "+step.note):parts);
+}
 function stopSpeech(){speechGeneration++;clearTimeout(speechTimeout);clearTimeout(speechPause);if(canSpeak)window.speechSynthesis.cancel();currentUtterance=null;showListeningStatus()}
 function voiceButton(){const b=$("voiceToggle");b.textContent=voiceEnabled?"🎙 Wyłącz głos":"🎙 Włącz głos";b.setAttribute("aria-pressed",String(voiceEnabled))}
 function stopVoice(){voiceEnabled=false;listening=false;pausedVoice=false;clearTimeout(retry);if(rec){rec.onend=null;try{rec.abort()}catch{}rec=null}voiceButton();showListeningStatus()}
@@ -181,6 +224,7 @@ function renderPortions(){
  const factor=currentFactor(),reverse=cfg?.mode==="ingredient";
  $("portionSummary").textContent=cfg?"Porcje: "+(reverse?"ok. ":"")+fmt(cfg.target)+" "+cfg.unit+" • ×"+fmt(factor):"Ile porcji wychodzi z przepisu?";
  $("portionStatus").textContent=cfg?"Oryginał: "+cfg.base+" "+cfg.unit+". "+(reverse?"Wynik szacunkowy: ":"Cel: ")+fmt(cfg.target)+" "+cfg.unit+" (×"+fmt(factor)+")."+(factor!==1?" Rozpoznane ilości w liście i powiązanych krokach przeliczone. Ilości oznaczone do ręcznego przeliczenia nie zostały zmienione. Składniki „do smaku” oraz szczypty oceń samodzielnie. Ułamkowe jajka lub żółtka można roztrzepać i odmierzyć proporcjonalnie na wadze. Własne kroki z wpisanymi ilościami wymagają ręcznej kontroli.":" Ilości oryginalne."):"Ustal liczbę porcji z pełnego przepisu. Nie zmieniamy oryginalnych ilości.";
+ const heat=cookingHeatAdvice();$("portionHeatAdvice").hidden=!heat;$("portionHeatText").textContent=heat;const noProbe=noThermometerAdvice();$("portionNoThermometer").hidden=!noProbe;$("portionNoThermometerText").textContent=noProbe;
  renderReverseChoices(cfg);
 }
 function applyPortionConfig(cfg){const factor=cfg.target/cfg.base,old=currentFactor();if(factor!==old&&state.checked.length&&!confirm("Zmiana proporcji zmienia ilości składników. Wyzerować odhaczenia dla tego przepisu? Pozycja przygotowania pozostanie."))return false;const candidate={...portionConfigs,[recipe.id]:cfg};if(!saveBook(custom,recipe.id,practiceNotes,candidate)){$("portionStatus").textContent="Nie udało się zapisać ustawienia.";return false;}portionConfigs=candidate;if(factor!==old)state.checked=[];stopSpeech();renderPortions();buildIngredients();renderStep();save();return true}
