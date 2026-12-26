@@ -1,4 +1,4 @@
-import {ingredientQuantityPrefix} from "./calc.mjs";
+import {ingredientQuantityPrefix} from "./calc.mjs?v=6.6.1";
 export const ORIGINAL = {
   id:"rogaliki-drozdzowe",
   title:"Rogaliki z ciasta drożdżowego",

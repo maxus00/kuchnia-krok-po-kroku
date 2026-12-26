@@ -1,19 +1,27 @@
 'use strict';
 const ROOT = new URL('./', self.registration.scope);
 const PREFIX = 'kuchnia-static:' + ROOT.pathname + ':';
-const CACHE = PREFIX + 'v6.4.1-20261226';
-const PREVIOUS = PREFIX + 'v6.4-20261226';
+const CACHE = PREFIX + 'v6.6.1-owner-pilot-20261226';
+const PREVIOUS = PREFIX + 'v6.4.1-20261226';
 // Every release must refresh the hashes below and the versioned module URLs.
 // A hash mismatch keeps the existing worker active rather than mixing releases.
 const CORE = {
-  "index.html": "e5a172c86d1da4fd799931d0425723e58bc1f8678e8ef783bd12d5849bc3635e",
-  "app.mjs?v=6.4.1": "5f7ac54296ff76bc906ef07aa39ee2f96a9bfc85dabd6b360060f26757aa501e",
-  "recipes.mjs?v=6.4.1": "efc6367c6146eda5c9ce4d2ae2925461a6d468d67cd80638a351bb2a42d1b9c4",
-  "calc.mjs?v=6.4.1": "d95e971f4c2e8f6a1acefb0444471b926b46052257645b5cb0e7d77a4bddad68",
-  "storage.mjs?v=6.4.1": "ba0c03857acef2096f46416ebc147d1f43388fa7ff50621c888684e7d97c18de",
+  "index.html": "31f498e791fad61d620ed4d80504dc916d534b218411561d55a8b62e6287dc94",
+  "app.mjs?v=6.6.1": "8c4410256a8af68544ebcd072bbbb207b4c89e42626a20fea0912724d5de02b8",
+  "recipes.mjs?v=6.6.1": "2cec84b20e6cb77d16d270c9c4e0f6e4a04c1e9ba047756c038c2541e5f4e6fd",
+  "calc.mjs?v=6.6.1": "d95e971f4c2e8f6a1acefb0444471b926b46052257645b5cb0e7d77a4bddad68",
+  "storage.mjs?v=6.6.1": "ba0c03857acef2096f46416ebc147d1f43388fa7ff50621c888684e7d97c18de",
   "manifest.webmanifest": "9029a1dc183b4109d11fc3efa53f2488bfb85e12016c1e886576c6a7eb16ad05",
   "icon-192.png": "ddc1c194569503a9483075537dde23888f21b8dc9738220cc1d89175843ff9fa",
-  "icon-512.png": "e3543cec763fb3f9f5c9b8f190224b8539ee8645c886b0320e9569edb13a248b"
+  "icon-512.png": "e3543cec763fb3f9f5c9b8f190224b8539ee8645c886b0320e9569edb13a248b",
+  "accounts-adapter.mjs?v=6.6.1": "397cdc62065974bb42807332ff0b3676837091c03401affae56e6352ec157bf8",
+  "accounts-client.mjs?v=6.6.1": "d9e72f1f51ae1a22d836d0794bd291edb2e0bffe7ef5e2c5c84228faa564cba4",
+  "accounts-config.mjs?v=6.6.1": "920b5100bf4a4b8f5c5367e2916a8c568f1f88144b15893897dbba03fc28c121",
+  "accounts-panel.mjs?v=6.6.1": "9df8f43a3060fee407538323672c585c4f5d6a9146ac4f09bbbf76ae5eb7e5b8",
+  "accounts-panel.css?v=6.6.1": "8c2f95b6d606ff03ba694700fc03552e552939458f959626309c666577871f7b",
+  "reconcile.mjs?v=6.6.1": "6b16f66ee2d2edc1203e1e1dbed7d591213c5aeb7696eaacc79c148f0791fc30",
+  "vendor/supabase-2.121.0.js?v=6.6.1": "4ec3b7e87b1e41c3b11e62ff3a5a066bb8f35cc18a9f06ea97e03ed58952b782",
+  "vendor/SUPABASE-LICENSE.txt": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
 };
 const OPTIONAL = {
   "pdf.min.mjs": "0d29c4871eff0b72f3896825f2673ddf7dfbccf815a7095a5d14f5aa68fab0e5",
@@ -24,9 +32,10 @@ const entries = obj => Object.entries(obj).map(([name, hash]) => [new URL(name, 
 const ASSETS = new Map(entries(CORE));
 const EXTRAS = new Map(entries(OPTIONAL));
 const PREVIOUS_MODULES = new Map(entries({
-  "app.mjs?v=6.4": "80e05e2769594a0353844a98b31ed3b5209ba5360bdb748a6b6cde5e84529d92",
-  "recipes.mjs?v=6.4": "6f4d80779bc6fa65385963ffbdc9887bf1735cde5b868cf6e0ce8514b26f5a7e",
-  "calc.mjs?v=6.4": "d95e971f4c2e8f6a1acefb0444471b926b46052257645b5cb0e7d77a4bddad68"
+  "app.mjs?v=6.4.1": "5f7ac54296ff76bc906ef07aa39ee2f96a9bfc85dabd6b360060f26757aa501e",
+  "recipes.mjs?v=6.4.1": "efc6367c6146eda5c9ce4d2ae2925461a6d468d67cd80638a351bb2a42d1b9c4",
+  "calc.mjs?v=6.4.1": "d95e971f4c2e8f6a1acefb0444471b926b46052257645b5cb0e7d77a4bddad68",
+  "storage.mjs?v=6.4.1": "ba0c03857acef2096f46416ebc147d1f43388fa7ff50621c888684e7d97c18de"
 }));
 const HOME = new URL('index.html', ROOT).href;
 
@@ -71,6 +80,8 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  // The tutorial is optional media. Leave its requests (including Range) to the browser.
+  if(url.pathname===ROOT.pathname+'tutorial.mp4')return;
   const home = url.pathname === ROOT.pathname || url.pathname === ROOT.pathname + 'index.html';
   if (request.mode === 'navigate' && home) {
     // Serve one complete verified release, independent of recipe/link query parameters.
@@ -79,7 +90,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(request)) || verifiedResponse(url.href, ASSETS.get(url.href))));
   } else if ([new URL('app.mjs',ROOT).href,new URL('app.mjs?v=6.1',ROOT).href,new URL('app.mjs?v=6.2',ROOT).href].includes(url.href)) {
     // Recover from legacy v5/v6 HTML and the ambiguous v6.1/v6.2 app query.
-    const currentApp=new URL('app.mjs?v=6.4.1',ROOT).href;
+    const currentApp=new URL('app.mjs?v=6.6.1',ROOT).href;
     event.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(currentApp))||verifiedResponse(currentApp,ASSETS.get(currentApp))));
   } else if (PREVIOUS_MODULES.has(url.href)) {
     // A previous shell may have started loading before activation. Serve its

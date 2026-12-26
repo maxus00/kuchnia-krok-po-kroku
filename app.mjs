@@ -1,16 +1,26 @@
-import {snapshotStore} from "./storage.mjs?v=6.4.1";
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.4.1";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.4.1";
+import {createScopedStorage,createKitchenAccountsBridge,recipeToShare,copySharedRecipeToBook} from "./accounts-adapter.mjs?v=6.6.1";
+import {mountAccountPanel} from "./accounts-panel.mjs?v=6.6.1";
+import {ACCOUNTS_CONFIG} from "./accounts-config.mjs?v=6.6.1";
+import {snapshotStore} from "./storage.mjs?v=6.6.1";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.6.1";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.6.1";
 // Only initialise against a complete, matching shell. Old PWA tabs can receive
 // newer modules during a service worker transition. Never touch stored recipes
 // until this guard has passed.
-const SHELL_VERSION = "6.4.1";
-const REQUIRED_IDS = ["allNotes", "applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "generalNotes", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPosition-edit", "guidedPosition-insert", "guidedPosition-move", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientPractice", "ingredientProgress", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteRecoveryDraft","noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionRecoveryDraft","positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNoThermometer", "stepNoThermometerText", "stepNote", "stepNoteText", "stepPosition-edit", "stepPosition-insert", "stepPosition-move", "stepPractice", "stepProgress", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "storageRecoveryDraft", "storageRecoveryProgress", "storageRecoveryRaw", "storageWarning", "storageWarningText", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
+const SHELL_VERSION = "6.6.1";
+const REQUIRED_IDS = ["accountsPanel","accountsScope","accountsLockMessage","kitchenWorkspace","allNotes", "applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "generalNotes", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPosition-edit", "guidedPosition-insert", "guidedPosition-move", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientPractice", "ingredientProgress", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteRecoveryDraft","noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionRecoveryDraft","positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNoThermometer", "stepNoThermometerText", "stepNote", "stepNoteText", "stepPosition-edit", "stepPosition-insert", "stepPosition-move", "stepPractice", "stepProgress", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "storageRecoveryDraft", "storageRecoveryProgress", "storageRecoveryRaw", "storageWarning", "storageWarningText", "tutorialDialog", "tutorialTitle", "tutorialIntro", "tutorialVideo", "tutorialStatus", "tutorialPlay", "tutorialClose", "tutorialHelp", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
 // Recovery export is read-only and only offered for nonempty, recognisable book data.
 // Keep the original raw data intact; do not seed, merge, or rewrite localStorage.
+function recoveryGuestRaw(){
+ const overlay=localStorage.getItem("kuchnia:scoped:v1:guest");
+ if(overlay===null)return localStorage.getItem("kuchnia:book:v2");
+ const v=JSON.parse(overlay);
+ if(!v||v.version!==1||!v.values||typeof v.values!=="object")throw Error("Nieprawidłowa koperta lokalna");
+ return v.values["kuchnia:book:v2"]??null;
+}
 function recoverySnapshot(){
  try{
-  const raw=localStorage.getItem("kuchnia:book:v2");if(!raw)return null;
+  const raw=recoveryGuestRaw();if(!raw)return null;
   const book=JSON.parse(raw);
   const object=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
   if(!object(book)||!Array.isArray(book.recipes)||!book.recipes.every(object)||
@@ -25,7 +35,7 @@ function recoverySnapshot(){
 function addRecoveryBackup(box,message){
  const snapshot=recoverySnapshot();
  if(!snapshot){
-  let raw;try{raw=localStorage.getItem("kuchnia:book:v2")}catch{return;}
+  let raw;try{raw=recoveryGuestRaw()}catch{try{raw=localStorage.getItem("kuchnia:scoped:v1:guest")}catch{return;}}
   if(!raw)return;
   // A genuinely empty recognised book has nothing to export. For malformed or
   // unknown bytes, preserve the original rather than fabricating a clean backup.
@@ -86,7 +96,11 @@ if(!shellMatches){
 } else {
 const $=id=>document.getElementById(id);
 const BOOK_KEY="kuchnia:book:v2";
-const bookStore=snapshotStore(()=>localStorage,BOOK_KEY);
+// Do not evaluate the localStorage getter during startup: it may throw on a
+// restricted browser. All reads and writes go through the existing guarded store.
+const accountStore=createScopedStorage({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
+let scopeEpoch=0,privateUiLocked=false,scopeRenderReady=true;
+let bookStore=snapshotStore(()=>accountStore,BOOK_KEY);
 let progressStore=null,bookIssue="",progressIssue="";
 const object=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const issueText={
@@ -111,8 +125,8 @@ function bookProblem(reason,block=false){
 }
 function progressProblem(reason){progressIssue=reason;storageOk=false;displayStorageWarning();$("saveStatus").textContent=issueText[reason];}
 function rawBackup(storageKey,label,store){
- let raw;try{raw=localStorage.getItem(storageKey)}catch{raw=store?.original()}
- if(raw==null){$("storageWarningText").textContent="Nie można teraz odczytać surowego zapisu.";return;}
+ let raw;try{raw=accountStore.getItem(storageKey)}catch{raw=store?.original()}
+ if(raw==null){try{raw=accountStore.rawScope()}catch{}if(raw==null){$("storageWarningText").textContent="Nie można teraz odczytać surowego zapisu.";return;}}
  downloadData(raw,"Kuchnia-odzysk-"+label+"-"+new Date().toISOString().slice(0,10)+".txt","text/plain");
 }
 function draftBackup(){
@@ -129,11 +143,8 @@ const key=r=>"kuchnia:"+r.id+":v1";
 const clamp=(n,max)=>Number.isInteger(n)?Math.min(Math.max(0,n),Math.max(0,max)):0;
 function currentOriginal(){return originalEdition||ORIGINAL}
 function allRecipes(items=custom,edition=originalEdition){return [edition||ORIGINAL,...items]}
-function loadState(r){
- progressStore=snapshotStore(()=>localStorage,key(r));progressIssue="";
- const loaded=progressStore.read();if(!loaded.ok){progressProblem(loaded.reason);return defaults();}
- try{
- const s=loaded.raw===null?null:JSON.parse(loaded.raw);if(s===null&&loaded.raw===null)return defaults();
+function decodeProgress(raw,r){
+ const s=raw===null?null:JSON.parse(raw);if(s===null&&raw===null)return defaults();
  if(!object(s)||("checked" in s&&!Array.isArray(s.checked))||("checkedIds" in s&&!Array.isArray(s.checkedIds)))throw Error("Nieprawidłowy zapis postępu.");
  let step=s.step;
  if(s.stepId){const i=r.steps.findIndex(x=>x.rid===s.stepId);if(i>=0)step=i;}
@@ -141,8 +152,15 @@ function loadState(r){
  const checked=Array.isArray(s.checkedIds)?r.ingredients.flatMap((x,i)=>s.checkedIds.includes(x.rid)?[i]:[]):Array.isArray(s.checked)?[...new Set(s.checked.filter(n=>Number.isInteger(n)&&n>=0&&n<r.ingredients.length))]:[];
  const ingredientIndex=s.ingredientId?r.ingredients.findIndex(x=>x.rid===s.ingredientId):s.ingredient;
  return {checked,step:clamp(step,r.steps.length-1),tab:s.tab==="steps"?"steps":"ingredients",auto:s.auto===true,ingredient:clamp(ingredientIndex,r.ingredients.length-1),guided:s.guided===true,guidedDone:s.guidedDone===true};
- }catch{progressStore.block("invalid");progressProblem("invalid");return defaults()}}
+}
+function loadState(r){
+ progressStore=snapshotStore(()=>accountStore,key(r));progressIssue="";
+ const loaded=progressStore.read();if(!loaded.ok){progressProblem(loaded.reason);return defaults();}
+ try{return decodeProgress(loaded.raw,r);}
+ catch{progressStore.block("invalid");progressProblem("invalid");return defaults();}
+}
 function save(){
+ if(privateUiLocked)return false;
  // A newer book can change row IDs; do not write progress from a stale recipe.
  const guard=bookStore.check();if(!guard.ok){bookProblem(guard.reason);progressProblem(guard.reason);return false;}
  const result=progressStore.write(JSON.stringify({...state,layoutVersion:5,checkedIds:state.checked.map(i=>recipe.ingredients[i]?.rid).filter(Boolean),stepId:recipe.steps[state.step]?.rid,ingredientId:recipe.ingredients[state.ingredient]?.rid}));
@@ -150,11 +168,14 @@ function save(){
  progressIssue="";storageOk=true;displayStorageWarning();$("saveStatus").textContent="Postęp zapisany na tym urządzeniu.";return true;
 }
 function saveBook(next=custom,selected=recipe.id,notes=practiceNotes,portions=portionConfigs,edition=originalEdition){
+ if(privateUiLocked)return false;
  const result=bookStore.write(JSON.stringify({recipes:next,last:selected,notes,portions,originalEdition:edition}));
  if(!result.ok){bookProblem(result.reason);return false;}
  bookIssue="";displayStorageWarning();$("bookStatus").textContent="Własne przepisy zapisane na tym urządzeniu.";return true;
 }
-function loadBook(){
+function loadBook(useLink=true){
+ custom=seedSchab([]);practiceNotes=[];portionConfigs={};originalEdition=null;recipe=ORIGINAL;bookIssue="";progressIssue="";storageOk=true;
+ bookStore=snapshotStore(()=>accountStore,BOOK_KEY);
  const loaded=bookStore.read();if(!loaded.ok)bookProblem(loaded.reason,true);
  else if(loaded.raw!==null){
   try{
@@ -188,7 +209,7 @@ function loadBook(){
    recipe=allRecipes().find(r=>r.id===b.last)||currentOriginal();
   }catch{bookProblem("invalid",true);}
  }
- const linked=recipeLinkSelection(location.search);if(linked)recipe=allRecipes().find(r=>r.id===linked)||recipe;
+ const linked=useLink?recipeLinkSelection(location.search):null;if(linked)recipe=allRecipes().find(r=>r.id===linked)||recipe;
  if(!portionConfigs[SCHAB_ID])portionConfigs[SCHAB_ID]={base:6,target:6,unit:"porcji"};
  state=loadState(recipe);if(staleReverse(portionConfigs[recipe.id]))resetScaledChecklist(state);displayStorageWarning();
 }
@@ -308,7 +329,12 @@ function startDictation(){if(dictation){try{dictation.stop()}catch{stopDictation
 function stopDictation(){if(dictation){const r=dictation;dictation=null;try{r.abort()}catch{}}$("dictateRecipe").textContent="🎙 Dyktuj przepis"}
 async function importPdf(file){if(!file)return;const seq=++pdfSequence;stopDictation();if(file.size>15*1024*1024){editorStatus("PDF powyżej 15 MB. Wklej tekst lub wybierz mniejszy plik.");return}editorStatus("Czytam tekst PDF…");try{const pdfjs=await import("./pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc=new URL("./pdf.worker.min.mjs",import.meta.url).href;const data=new Uint8Array(await file.arrayBuffer());if(seq!==pdfSequence||!editorOpen)return;const task=pdfjs.getDocument({data,isEvalSupported:false,disableFontFace:true,enableXfa:false,useSystemFonts:true});let doc;try{doc=await task.promise;if(doc.numPages>40)throw Error("Limit 40 stron. Wybierz krótszy PDF.");const parts=[];let total=0;for(let n=1;n<=doc.numPages;n++){if(seq!==pdfSequence)return;const page=await doc.getPage(n);const tc=await page.getTextContent();let line="",prevY=null,result=[];for(const it of tc.items){if(typeof it.str!=="string")continue;const y=it.transform?.[5]??null;if(prevY!==null&&y!==null&&Math.abs(y-prevY)>3&&line){result.push(line.trim());line=""}line+=(line&&!line.endsWith(" ")?" ":"")+it.str;prevY=y;if(it.hasEOL&&line){result.push(line.trim());line="";prevY=null}}if(line.trim())result.push(line.trim());const text=result.filter(Boolean).join("\n");total+=text.length;if(total>LIMITS.source)throw Error("PDF zawiera zbyt dużo tekstu.");parts.push(text);page.cleanup()}const text=parts.join("\n\n").trim();if(seq!==pdfSequence||!editorOpen)return;if(text.length<8)throw Error("Nie znaleziono tekstu. PDF może być skanem lub zdjęciem; wklej tekst po OCR albo podyktuj go.");const previous=$("sourceText").value.trim(),combined=previous?previous+"\n\n"+text:text;if(combined.length>LIMITS.source)throw Error("Łączny tekst przekracza limit edytora. Dotychczasowy tekst pozostał bez zmian.");$("sourceText").value=combined;editorStatus("Wczytano tekst z "+doc.numPages+" stron. Teraz wybierz „Podziel na składniki i kroki”.")}finally{if(doc)await doc.destroy();else await task.destroy()}}catch(e){if(seq===pdfSequence)editorStatus("PDF: "+(e.message||"Nie udało się odczytać dokumentu."))}}
 function exportBook(){if(bookIssue==="invalid"&&!confirm("Książka nie została w pełni odczytana. Ta kopia zawiera tylko rozpoznane dane; osobno pobierz surowy zapis książki, który zachowuje wszystko. Pobrać tę kopię?"))return;const data=JSON.stringify({format:"kuchnia-krok-po-kroku",version:4,recipes:custom,notes:practiceNotes,portions:portionConfigs,originalEdition},null,2);downloadData(data,"Kuchnia-kopia-przepisow-"+new Date().toISOString().slice(0,10)+".json")}
-async function importBook(file){if(!file)return;try{if(file.size>5*1024*1024)throw Error("Kopia jest za duża.");const b=JSON.parse(await file.text());if(b.format!=="kuchnia-krok-po-kroku"||![1,2,3,4].includes(b.version))throw Error("Nieznany format kopii.");const candidate=mergeRecipes(custom,b.recipes);const importedEdition=b.originalEdition&&!originalEdition?validateRecipe(b.originalEdition,true):null;if(importedEdition&&importedEdition.id!==ORIGINAL.id)throw Error("Nieprawidłowa wersja przepisu bazowego.");const nextEdition=originalEdition||importedEdition;const merged=migrateNoteTargets(mergeNotes(practiceNotes,b.notes||[],recipeIds(candidate)),allRecipes(candidate,nextEdition));const newPortions={...readPortionConfigs(b.portions,recipeIds(candidate)),...portionConfigs};if(!saveBook(candidate,recipe.id,merged,newPortions,nextEdition))throw Error("Nie udało się zapisać.");const count=candidate.length-custom.length,n=merged.length-practiceNotes.length;if(recipe.original&&importedEdition){state=preservePositionState(recipe,importedEdition,state);recipe=importedEdition;}originalEdition=nextEdition;custom=candidate;practiceNotes=merged;portionConfigs=newPortions;renderRecipe();$("bookStatus").textContent="Dodano "+count+" przepisów i "+n+" notatek. Istniejące nie zostały nadpisane."}catch(err){$("bookStatus").textContent="Nie wczytano kopii: "+err.message}}
+async function importBook(file){if(!file)return;const epoch=scopeEpoch;try{assertPrivateReady();if(accountStore.scope!=="guest")throw Error("Przenieś kopię przez Moje konto → Przenieś dane z kopii JSON.");if(file.size>5*1024*1024)throw Error("Kopia jest za duża.");const b=JSON.parse(await file.text());if(epoch!==scopeEpoch||privateUiLocked)throw Error("Zakres danych zmienił się. Import przerwany.");
+ if(b.format==="kuchnia-snapshot"){
+  const plan=accountsBridge.previewImport(b,{mode:"merge"});
+  if(!confirm("Połączyć "+plan.newIds.length+" nowych przepisów? Konflikty pozostaną bez zmian ("+plan.conflicts.length+"). Czy zachowano kopię obecnych danych?"))return;
+  const backup=accountsBridge.backupForImport(plan.planId);accountsBridge.applyImportedSnapshot(b,{mode:"merge",planId:plan.planId,backupId:backup.backupId,confirmed:true});return;
+ }if(b.format!=="kuchnia-krok-po-kroku"||![1,2,3,4].includes(b.version))throw Error("Nieznany format kopii.");const candidate=mergeRecipes(custom,b.recipes);const importedEdition=b.originalEdition&&!originalEdition?validateRecipe(b.originalEdition,true):null;if(importedEdition&&importedEdition.id!==ORIGINAL.id)throw Error("Nieprawidłowa wersja przepisu bazowego.");const nextEdition=originalEdition||importedEdition;const merged=migrateNoteTargets(mergeNotes(practiceNotes,b.notes||[],recipeIds(candidate)),allRecipes(candidate,nextEdition));const newPortions={...readPortionConfigs(b.portions,recipeIds(candidate)),...portionConfigs};if(!saveBook(candidate,recipe.id,merged,newPortions,nextEdition))throw Error("Nie udało się zapisać.");const count=candidate.length-custom.length,n=merged.length-practiceNotes.length;if(recipe.original&&importedEdition){state=preservePositionState(recipe,importedEdition,state);recipe=importedEdition;}originalEdition=nextEdition;custom=candidate;practiceNotes=merged;portionConfigs=newPortions;renderRecipe();$("bookStatus").textContent="Dodano "+count+" przepisów i "+n+" notatek. Istniejące nie zostały nadpisane."}catch(err){$("bookStatus").textContent="Nie wczytano kopii: "+err.message}}
 function readPortionConfigs(value,allowed){const out={};if(value&&typeof value==="object"&&!Array.isArray(value)){for(const [id,c] of Object.entries(value)){if(!allowed.has(id))continue;const v=validPortionConfig(c);if(v)out[id]=v}}return out}
 function staleReverse(cfg,r=recipe){
  if(cfg?.mode!=="ingredient")return false;
@@ -433,6 +459,60 @@ $("ingredientNote").addEventListener("click",()=>openPracticeNote(targetFor(reci
 $("stepAddNote").addEventListener("click",()=>openPracticeNote(targetFor(recipe,"step",state.step)));
 $("cancelNote").addEventListener("click",cancelPracticeNote);$("noteDialog").addEventListener("cancel",e=>{e.preventDefault();cancelPracticeNote()});
 $("saveNote").addEventListener("click",savePracticeNote);$("dictateNote").addEventListener("click",startNoteDictation);
+// A separate first-visit flag is never included in the recipe backup or
+// written by startup. The video is only requested after an explicit gesture.
+const TUTORIAL_KEY="kuchnia:tutorial:seen:v1";
+const tutorialDialog=$("tutorialDialog"),tutorialVideo=$("tutorialVideo");
+let tutorialLoaded=false,tutorialOpen=false,tutorialSessionSeen=false;
+function tutorialSeen(){
+ if(tutorialSessionSeen)return true;
+ try{return localStorage.getItem(TUTORIAL_KEY)==="1"}catch{return true;}
+}
+function markTutorialSeen(){
+ tutorialSessionSeen=true;try{localStorage.setItem(TUTORIAL_KEY,"1")}catch{}
+}
+function openTutorial(first=false){
+ if(tutorialOpen||privateUiLocked)return;
+ // Do not interrupt a recovery, edit, or an active cooking session on startup.
+ if(first&&(ACCOUNTS_CONFIG.enabled&&new URLSearchParams(location.search).has("code")||bookIssue||progressIssue||editorOpen||noteDraft||positionDraft||state.guided||state.tab==="steps"||tutorialSeen()))return;
+ tutorialOpen=true;
+ $("tutorialTitle").textContent=first?"Witaj w Kuchni!":"Film instruktażowy";
+ $("tutorialClose").textContent=first?"Przejdź do aplikacji":"Zamknij";
+ $("tutorialStatus").textContent="";
+ if(typeof tutorialDialog.showModal==="function")tutorialDialog.showModal();
+ else tutorialDialog.setAttribute("open","");
+ $("tutorialPlay").focus?.();
+}
+function resetTutorialMedia(){
+ if(tutorialLoaded){
+  tutorialLoaded=false;try{tutorialVideo.pause()}catch{}
+  tutorialVideo.removeAttribute("src");try{tutorialVideo.load()}catch{}
+ }
+ tutorialVideo.hidden=true;$("tutorialIntro").hidden=false;$("tutorialPlay").hidden=false;
+}
+function finishTutorial(){
+ if(!tutorialOpen)return;
+ tutorialOpen=false;markTutorialSeen();resetTutorialMedia();
+ $("tutorialStatus").textContent="";
+ if(typeof tutorialDialog.close==="function")tutorialDialog.close();else tutorialDialog.removeAttribute("open");
+ $("help").focus?.();
+}
+function tutorialUnavailable(){
+ if(!tutorialOpen)return;
+ resetTutorialMedia();$("tutorialStatus").textContent="Film chwilowo niedostępny. Spróbuj ponownie po połączeniu z internetem lub skorzystaj z instrukcji bez filmu.";
+}
+function playTutorial(){
+ if(!tutorialOpen)return;
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){tutorialUnavailable();return;}
+ if(!tutorialLoaded){tutorialLoaded=true;tutorialVideo.setAttribute("src","./tutorial.mp4");}
+ tutorialVideo.hidden=false;$("tutorialIntro").hidden=true;$("tutorialPlay").hidden=true;$("tutorialStatus").textContent="";
+ try{const playing=tutorialVideo.play();if(playing?.catch)playing.catch(()=>{if(tutorialOpen&&tutorialLoaded)$("tutorialStatus").textContent="Naciśnij przycisk odtwarzania na filmie. Jeśli się nie uruchomi, wróć do instrukcji.";});}catch{tutorialUnavailable()}
+}
+$("tutorialHelp").addEventListener("click",()=>openTutorial(false));
+$("tutorialPlay").addEventListener("click",playTutorial);
+$("tutorialClose").addEventListener("click",finishTutorial);
+tutorialDialog.addEventListener("cancel",e=>{e.preventDefault();finishTutorial()});
+tutorialVideo.addEventListener("error",()=>{if(tutorialLoaded)tutorialUnavailable()});
 $("help").addEventListener("click",()=>{const p=$("helpPanel");p.hidden=!p.hidden;$("help").setAttribute("aria-expanded",String(!p.hidden))});
 $("recipeSelect").addEventListener("change",e=>{if(editorOpen){e.target.value=recipe.id;editorStatus("Najpierw zapisz albo anuluj edycję.");return}switchRecipe(e.target.value)});
 $("newRecipe").addEventListener("click",()=>{if(!editorOpen)openEditor()});$("editRecipe").addEventListener("click",()=>{if(!editorOpen)openEditor(recipe)});$("cancelEditor").addEventListener("click",()=>{if(($("sourceText").value.trim()||$("editTitle").value.trim())&&!confirm("Zamknąć edytor bez zapisu? Istniejący przepis pozostanie bez zmian."))return;closeEditor()});$("parseRecipe").addEventListener("click",parseIntoEditor);$("saveRecipe").addEventListener("click",saveEditor);$("dictateRecipe").addEventListener("click",startDictation);
@@ -444,7 +524,113 @@ $("storageRecoveryRaw").addEventListener("click",()=>rawBackup(BOOK_KEY,"ksiazka
 $("storageRecoveryProgress").addEventListener("click",()=>rawBackup(key(recipe),"postep",progressStore));
 $("storageRecoveryDraft").addEventListener("click",draftBackup);
 for(const id of ["noteRecoveryDraft","positionRecoveryDraft"])$(id).addEventListener("click",draftBackup);
+function captureAccounts(){
+ const g=bookStore.check(),p=progressStore.check();
+ if(bookIssue||progressIssue||!g.ok||!p.ok)throw Error("Najpierw zabezpiecz lokalny zapis i rozwiąż ostrzeżenia książki lub postępu; nie można przesłać niepełnych danych.");
+ const book={recipes:custom,last:recipe.id,notes:practiceNotes,portions:portionConfigs,originalEdition},progress={};
+ for(const r of allRecipes()){
+  const raw=accountStore.getItem(key(r));
+  if(raw===null&&r.id!==recipe.id)continue;
+  const current=r.id===recipe.id?state:decodeProgress(raw,r);
+  progress[r.id]={...current,layoutVersion:5,checkedIds:current.checked.map(i=>r.ingredients[i]?.rid).filter(Boolean),stepId:r.steps[current.step]?.rid,ingredientId:r.ingredients[current.ingredient]?.rid};
+ }
+ return {book,progress};
+}
+function reloadAccounts(){
+ scopeEpoch++;scopeRenderReady=false;
+ stopVoice();stopSpeech();stopDictation();stopNoteDictation();stopCalcMic();
+ loadBook(false);renderRecipe(false);scopeRenderReady=true;
+ const label=$("accountsScope");label.textContent=accountStore.scope==="guest"?"Gość • zapis lokalny":"Konto • odseparowany zapis lokalny";
+}
+const accountsBridge=createKitchenAccountsBridge({store:accountStore,capture:captureAccounts,reload:reloadAccounts,isBusy:()=>Boolean(editorOpen||noteDraft||positionDraft||dictation)});
+function setPrivateUiLocked(locked){
+ privateUiLocked=Boolean(locked)||!scopeRenderReady;
+ $("kitchenWorkspace").hidden=privateUiLocked;$("kitchenWorkspace").inert=privateUiLocked;
+ $("accountsLockMessage").hidden=!privateUiLocked;
+ $("calcOpen").disabled=privateUiLocked;$("help").disabled=privateUiLocked;
+ for(const id of ["noteDialog","positionDialog"]){const d=$(id);d.hidden=privateUiLocked;d.inert=privateUiLocked;}
+ if(privateUiLocked){if(tutorialOpen)finishTutorial();stopVoice();stopSpeech();stopDictation();stopNoteDictation();stopCalcMic();}
+}
+function assertPrivateReady(){if(privateUiLocked||!scopeRenderReady)throw Error("Zakres danych jest chwilowo zablokowany.");}
+function discardTransientPrivateUi(){
+ // Forced authentication loss must never let a prior account's unsaved DOM
+ // survive into guest/another account. Saved records stay in their scope.
+ restoreVoice=false;positionRestoreVoice=false;calcRestoreVoice=false;
+ closeEditor();closePracticeNote();closePosition();closeCalc();stopVoice();stopSpeech();
+ for(const id of ["sourceText","editTitle","editIngredients","editSteps","editNotice","noteText","positionName","positionAmount","positionInstruction","positionNote","calcText"]){$(id).value="";}
+ calcResult=null;renderCalculation();
+}
+async function enterAccount(session,{authorizeSession,confirmed,backupConfirmed}={}){
+ if(!confirmed||!backupConfirmed||session?.verified!==true||typeof session.uid!=="string"||session.id!==session.uid||typeof authorizeSession!=="function")throw Error("Potwierdź kopię i zweryfikowaną sesję.");
+ if(accountStore.scope!=="guest")throw Error("Najpierw wyjdź z poprzedniego konta.");
+ setPrivateUiLocked(true);
+ try{
+  return await accountsBridge.switchScope(session,{verifySession:async candidate=>{
+   const verified=await authorizeSession();return verified?.verified===true&&verified.uid===candidate.uid&&verified.id===candidate.id?verified.uid:null;
+  }});
+ }catch(err){
+  if(accountStore.scope!=="guest"){try{discardTransientPrivateUi();await accountsBridge.forceGuest();}catch{}}
+  setPrivateUiLocked(true);throw err;
+ }
+}
+async function exitAccount({forced=false,uid}={}){
+ if(!forced)throw Error("Wyjście z zakresu wymaga potwierdzonego wylogowania.");
+ // Invalidate operations and conceal old account before touching asynchronous work.
+ setPrivateUiLocked(true);scopeEpoch++;
+ if(accountStore.scope==="guest"){return {scope:"guest"};}
+ if(accountStore.scope!=="account:"+uid)throw Error("Nieoczekiwany zakres konta — dane ukryto.");
+ discardTransientPrivateUi();
+ const result=await accountsBridge.forceGuest();
+ $("accountsLockMessage").textContent="Zakres gościa przygotowany. Zapisane dane poprzedniego konta pozostają odseparowane.";
+ return result;
+}
+const guarded=fn=>(...args)=>{assertPrivateReady();return fn(...args)};
+const bridge=Object.freeze({
+ app:"kitchen",version:1,snapshotLocalId:"book:v1",enterAccount,exitAccount,setPrivateUiLocked,
+ beforeAuthRedirect:()=>{assertPrivateReady();captureAccounts();if(accountStore.scope!=="guest"||editorOpen||noteDraft||positionDraft||dictation)throw Error("Zapisz lub zakończ otwartą edycję przed logowaniem.");},
+ isAccountScope:uid=>accountStore.scope==="account:"+uid,
+ getLocalSnapshot:guarded(accountsBridge.getLocalSnapshot),
+ getPrivateBackup:guarded(accountsBridge.getLocalSnapshot),
+ getSnapshotRecord:guarded(accountsBridge.getSnapshotRecord),
+ listRecords:guarded(accountsBridge.listRecords),
+ getRecordPayload:guarded(accountsBridge.getRecordPayload),
+ previewImport:guarded(accountsBridge.previewImport),
+ rememberRemote:guarded(accountsBridge.rememberRemote),
+ assertSnapshotUpload:guarded(accountsBridge.assertSnapshotUpload),
+ previewRemote:guarded(accountsBridge.previewRemote),
+ applyRemote:guarded((record,{plan,backup,choices,confirmed,backupConfirmed})=>{if(backupConfirmed!==true)throw Error("Potwierdź zachowanie kopii.");return accountsBridge.applyRemote(record,{planId:plan.planId,backupId:backup.backupId,choices,confirmed});}),
+ makeImportBackup:guarded(plan=>accountsBridge.backupForImport(plan.planId)),
+ applyImport:guarded((snapshot,{mode,plan,backup,confirmed,backupConfirmed,allowGuestMigration}={})=>{
+  if(backupConfirmed!==true)throw Error("Potwierdź zachowanie kopii przed importem.");
+  return accountsBridge.applyImportedSnapshot(snapshot,{mode,planId:plan?.planId,backupId:backup?.backupId,confirmed,allowGuestMigration});
+ }),
+ previewShare:guarded((id,fields,visibility)=>recipeToShare(accountsBridge.getLocalSnapshot(),id,fields,visibility)),
+ sharedCopyToSnapshot:guarded((payload,record)=>{
+  if(accountStore.scope==="guest"||payload?.sharedKind!=="recipe")throw Error("Zaloguj się i wybierz pełny przepis.");
+  const source=accountsBridge.getLocalSnapshot(),newId="user-"+crypto.randomUUID();
+  const recipe=copySharedRecipeToBook({kind:"recipe",data:payload.fields},newId);
+  // Only copied recipe body; no sender notes, settings, progress or IDs.
+  source.book.recipes.push(recipe);return source;
+ })
+});
+window.kitchenAccounts=bridge;
 loadBook();renderRecipe(false);if(!Rec)$("voiceStatus").textContent="Rozpoznawanie mowy może być niedostępne; lektor i przyciski pozostają.";
+async function configuredSdk(){
+ if(!ACCOUNTS_CONFIG.enabled)return undefined;
+ if(typeof globalThis.supabase?.createClient==="function")return globalThis.supabase.createClient;
+ await new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src="./vendor/supabase-2.121.0.js?v=6.6.1";script.onload=resolve;script.onerror=()=>reject(Error("Brak lokalnego modułu logowania."));document.head.append(script);
+ });
+ if(typeof globalThis.supabase?.createClient!=="function")throw Error("Nie udało się uruchomić modułu logowania.");
+ return globalThis.supabase.createClient;
+}
+try{
+ const createClient=await configuredSdk();
+ window.kitchenAccountPanel=mountAccountPanel({root:$("accountsPanel"),config:ACCOUNTS_CONFIG,app:"kitchen",bridge,createClient});
+}catch(err){$("accountsPanel").textContent="Konta nie są gotowe. Tryb gościa nadal działa lokalnie.";}
+
+
 
 const recovery=document.getElementById("startupRecovery");if(recovery)recovery.hidden=true;
+openTutorial(true);
 }
