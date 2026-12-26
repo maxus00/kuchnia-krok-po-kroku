@@ -1,5 +1,5 @@
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig} from "./calc.mjs";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig} from "./calc.mjs?v=6.1";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.1";
 const $=id=>document.getElementById(id);
 const BOOK_KEY="kuchnia:book:v2";
 let custom=seedSchab([]),practiceNotes=[],portionConfigs={},originalEdition=null,recipe=ORIGINAL,state,storageOk=true,editing=null,editorOpen=false,dictation=null,pdfSequence=0;
