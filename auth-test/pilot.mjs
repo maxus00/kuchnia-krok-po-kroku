@@ -2,6 +2,9 @@ export const PROJECT = 'https://gcdugbdtmfwmmkazyefg.supabase.co';
 export const RETURN = 'https://maxus00.github.io/kuchnia-krok-po-kroku/auth-test/';
 export const STORAGE_KEY = 'hobby-auth-pilot-only-v1';
 const PENDING = STORAGE_KEY + ':pending';
+export const TEST_ID = 'dok-pilot-sync-20261226-01';
+const TEST_PAYLOAD = Object.freeze({title:'TEST – przepis próbny',description:'Dane syntetyczne. Nie jest to przepis do gotowania.',pilot:true});
+const isTestPayload = p=>p && typeof p==='object' && Object.keys(p).length===3 && Object.entries(TEST_PAYLOAD).every(([k,v])=>p[k]===v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUBLIC_KEY = /^sb_publishable_[A-Za-z0-9_-]+$/;
 const flowIndex = STORAGE_KEY+'-flows-code-verifier';
@@ -57,12 +60,12 @@ const messages = {
  signoutFailed:['Tryb gościa – sesja lokalna usunięta','Serwer nie potwierdził wylogowania. Zamknij tę kartę.']
 };
 export function createPilot({publishableKey,createClient,storage,location,history,fetchImpl,render,now=()=>Date.now()}){
- let client=null,busy=false,state='guest';
+ let client=null,busy=false,state='guest',verifiedIdentity=null;
  const rightUrl=()=>location.origin+location.pathname===RETURN;
  const configured=()=>PUBLIC_KEY.test(publishableKey||'')&&typeof createClient==='function';
  const show=(s,diagnostic='',suffix='')=>{state=s;render({state:s,title:messages[s][0],detail:[messages[s][1], labels[diagnostic]||'',suffix&&('Kod techniczny: '+suffix)].filter(Boolean).join(' '),
   canSignIn:configured()&&rightUrl()&&!busy&&!['allowed','signoutFailed'].includes(s),
-  canSignOut:!busy&&s==='allowed'});};
+  canSignOut:!busy&&s==='allowed',canSync:!busy&&s==='allowed'});};
  // Only this test's known keys may be accessed, never other applications' storage.
  // SDK v2.121.0 writes both per-flow PKCE verifier keys and a flow index.
  // Permit only this pilot's exact namespace + the SDK's 32-hex flow IDs.
@@ -95,7 +98,7 @@ export function createPilot({publishableKey,createClient,storage,location,histor
    flowType:'pkce',persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,
    storageKey:STORAGE_KEY,storage:restrictedStorage}}));}
  async function cleanup(){
-  let ok=true;try{if(client){const result=await client.auth.signOut({scope:'local'});ok=!result?.error;}}
+  verifiedIdentity=null;let ok=true;try{if(client){const result=await client.auth.signOut({scope:'local'});ok=!result?.error;}}
   catch{ok=false;}finally{try{client?.auth.stopAutoRefresh?.();}catch{} client=null;try{wipe();}catch{ok=false;}}
   return ok;
  }
@@ -170,13 +173,51 @@ export function createPilot({publishableKey,createClient,storage,location,histor
    stage='profileMismatch';
    const data=await response.json();
    if(!Array.isArray(data)||data.length!==1||data[0]?.id!==u.id)throw new Error('profile mismatch');
-   busy=false;show('allowed');
+   verifiedIdentity={uid:u.id,token};busy=false;show('allowed');
   }catch(error){const ok=await cleanup();busy=false;show(ok?'failed':'signoutFailed',stage,suffix||sdkSuffix(error));}
+ }
+ async function runSyncTest(action){
+  if(busy||state!=='allowed'||!verifiedIdentity||!['save','read','delete'].includes(action))return 'Najpierw zaloguj się do pilota.';
+  busy=true;show('allowed');
+  const {uid,token}=verifiedIdentity;
+  const rpc=async(name,args,query='')=>{
+   const response=await fetchImpl(PROJECT+'/rest/v1/rpc/'+name+query,{
+    method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify(args),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
+   });
+   if(!response.ok)throw new Error('test rpc');
+   return response.json();
+  };
+  const lookup=async()=>{
+   const r=await rpc('hobby_records',{p_app:'kitchen'},'?kind=eq.recipe&local_id=eq.'+encodeURIComponent(TEST_ID));
+   if(!Array.isArray(r)||r.length>1)throw new Error('test result');
+   if(r.length===0)return null;
+   const row=r[0];if(row.app!=='kitchen'||row.kind!=='recipe'||row.local_id!==TEST_ID||!UUID.test(row.id||'')||row.rev!==1||!isTestPayload(row.payload))throw new Error('test conflict');
+   return row;
+  };
+  try{
+   const checked=await client.auth.getUser(token);
+   if(checked?.error||checked?.data?.user?.id!==uid||!checked.data.user.email_confirmed_at){throw new Error('identity');}
+   const previous=await lookup();
+   if(action==='read')return previous?'ODCZYT OK – odnaleziono testowy przepis zapisany w chmurze.':'Brak testowego przepisu. Zapisz go na urządzeniu źródłowym.';
+   if(action==='save'){
+    if(previous)return 'Testowy przepis już jest w chmurze. Niczego nie nadpisano.';
+    const saved=await rpc('hobby_put_record',{p_app:'kitchen',p_kind:'recipe',p_local_id:TEST_ID,p_payload:TEST_PAYLOAD,p_expected_rev:0});
+    const result=await lookup();
+    if(!Array.isArray(saved)||saved.length!==1||!result||saved[0]?.id!==result.id||saved[0]?.rev!==1)throw new Error('test write');
+    return 'ZAPIS OK – testowy przepis zapisano i odczytano z serwera.';
+   }
+   if(!previous)return 'Nie ma testowego przepisu do usunięcia.';
+   const deleted=await rpc('hobby_delete_record',{p_id:previous.id,p_app:'kitchen',p_expected_rev:1});
+   if(deleted!==true||await lookup()!==null)throw new Error('test delete');
+   return 'Usunięto wyłącznie testowy przepis.';
+  }catch{return 'Nie potwierdzono operacji testowej. Żaden inny przepis nie jest modyfikowany.';}
+  finally{busy=false;show('allowed');}
  }
  async function signout(){
   if(busy||state!=='allowed')return;
   busy=true;show('signingout');
   const ok=await cleanup();busy=false;show(ok?'signedout':'signoutFailed');
  }
- return Object.freeze({start,receive,signout});
+ return Object.freeze({start,receive,signout,runSyncTest});
 }

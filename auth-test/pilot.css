@@ -10,3 +10,11 @@ button:disabled{opacity:.55}
 button[hidden]{display:none}
 button:focus-visible{outline:3px solid #a87d34;outline-offset:3px}
 .hint{font-size:.9rem;color:#55685d}
+
+[hidden]{display:none!important}
+.actions{display:grid;gap:12px}
+.actions button{width:100%;text-align:left}
+.secondary{background:white;color:#335d45}
+.session-area:has(button[hidden]){display:none}
+#sync-result{font-weight:600;min-height:1.55em}
+details{border-top:1px solid #d5e0d1;padding-top:12px;margin-top:12px}summary{cursor:pointer}

@@ -7,17 +7,31 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://gcdugbdtmfwmmkazyefg.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'; img-src 'none'">
 <title>Pilot logowania • test techniczny</title>
-<link rel="stylesheet" href="./pilot.css">
+<link rel="stylesheet" href="./pilot.css?v=4">
 <script defer src="./vendor/supabase-2.121.0.js"></script>
-<script type="module" src="./main.mjs?v=3"></script>
+<script type="module" src="./main.mjs?v=4"></script>
 </head>
 <body><main>
-<header><p>TEST TECHNICZNY • KONTA APLIKACJI</p><h1>Pilot logowania</h1><p>Próba Google i kontroli dostępu. Nie otwiera przepisów, instrumentów ani kartoteki roweru.</p></header>
+<header><p>TEST TECHNICZNY • KONTA APLIKACJI</p><h1>Pilot logowania</h1><p>Próba Google i zapisu w chmurze. Nie otwiera Twoich właściwych przepisów, instrumentów ani kartoteki roweru.</p></header>
 <section aria-label="Wynik testu">
 <h2 id="status" role="status" aria-live="polite">Tryb gościa</h2>
 <p id="detail">Brak dostępu do danych konta. Nie rozpoczęto połączenia z usługą logowania.</p>
 <button id="signin" disabled>Zaloguj przez Google</button>
-<button id="signout" hidden>Wyloguj test</button>
+
 <p class="hint">Logowanie jest dobrowolne. Wynik pokazuje tylko stan kontroli, bez adresu e-mail i identyfikatorów. Wylogowanie dotyczy wyłącznie tej próby, nie kont w innych aplikacjach.</p>
+</section>
+<section id="sync-test" hidden aria-label="Test synchronizacji">
+<h2>Próba zapisu w chmurze</h2>
+<p>Zapis dotyczy tylko fikcyjnego przepisu testowego. Nie otwiera i nie zmienia Twojej książki.</p>
+<div class="actions">
+<button type="button" data-action="save">1. Zapisz testowy przepis</button>
+<button type="button" data-action="read">2. Odczytaj testowy przepis</button>
+</div>
+<p id="sync-result" role="status" aria-live="polite"></p>
+<details><summary>Po zakończeniu obu prób</summary><p>Usuń wyłącznie fikcyjny przepis po sprawdzeniu go na drugim urządzeniu.</p><button type="button" class="secondary" data-action="delete">Usuń tylko testowy przepis</button></details>
+</section>
+<section class="session-area" aria-label="Sesja konta">
+<h2>Sesja konta</h2>
+<button id="signout" hidden class="secondary">Wyloguj test</button>
 </section>
 </main></body></html>
