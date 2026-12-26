@@ -4,7 +4,10 @@ export const STORAGE_KEY = 'hobby-auth-pilot-only-v1';
 const PENDING = STORAGE_KEY + ':pending';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUBLIC_KEY = /^sb_publishable_[A-Za-z0-9_-]+$/;
-const keys = [STORAGE_KEY,STORAGE_KEY+'-code-verifier',STORAGE_KEY+'-user',PENDING];
+const flowIndex = STORAGE_KEY+'-flows-code-verifier';
+const flowKey = new RegExp('^'+STORAGE_KEY+'-flow-[0-9a-fA-F]{32}-code-verifier$');
+const keys = [STORAGE_KEY,STORAGE_KEY+'-code-verifier',STORAGE_KEY+'-user',flowIndex,PENDING];
+const isSDKKey = k => typeof k==='string' && k!==PENDING && (keys.includes(k)||flowKey.test(k));
 // Fixed vocabulary only. Never display raw SDK error messages or callback parameters.
 const callbackCodes=new Set(['access_denied','invalid_request','invalid_client','server_error',
  'temporarily_unavailable','unauthorized_client','unsupported_response_type','invalid_scope',
@@ -61,12 +64,33 @@ export function createPilot({publishableKey,createClient,storage,location,histor
   canSignIn:configured()&&rightUrl()&&!busy&&!['allowed','signoutFailed'].includes(s),
   canSignOut:!busy&&s==='allowed'});};
  // Only this test's known keys may be accessed, never other applications' storage.
+ // SDK v2.121.0 writes both per-flow PKCE verifier keys and a flow index.
+ // Permit only this pilot's exact namespace + the SDK's 32-hex flow IDs.
+ const writtenFlowKeys=new Set();
  const restrictedStorage = {
-  getItem:k=>keys.includes(k)&&k!==PENDING?storage.getItem(k):null,
-  setItem:(k,v)=>{if(keys.includes(k)&&k!==PENDING)storage.setItem(k,v);else throw new Error('test storage key');},
-  removeItem:k=>{if(keys.includes(k)&&k!==PENDING)storage.removeItem(k);}
+  getItem:k=>isSDKKey(k)?storage.getItem(k):null,
+  setItem:(k,v)=>{
+   if(!isSDKKey(k))throw new Error('test storage key');
+   if(flowKey.test(k))writtenFlowKeys.add(k);
+   storage.setItem(k,v);
+  },
+  removeItem:k=>{if(isSDKKey(k)){storage.removeItem(k);writtenFlowKeys.delete(k);}}
  };
- function wipe(){for(const key of keys)storage.removeItem(key);}
+ function wipeFlows(){
+  const candidates=new Set(writtenFlowKeys);
+  // Only enumerate names; do not read unrelated values. This also cleans up
+  // an interrupted SDK write that predated its own flow-index update.
+  if(typeof storage.key==='function'){
+   for(let i=0;i<storage.length;i++){
+    const k=storage.key(i);if(typeof k==='string'&&flowKey.test(k))candidates.add(k);
+   }
+  }
+  for(const key of candidates)storage.removeItem(key);
+  writtenFlowKeys.clear();
+  storage.removeItem(flowIndex);
+  storage.removeItem(STORAGE_KEY+'-code-verifier');
+ }
+ function wipe(){wipeFlows();for(const key of keys)storage.removeItem(key);}
  function initClient(){return client??=(createClient(PROJECT,publishableKey,{auth:{
    flowType:'pkce',persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,
    storageKey:STORAGE_KEY,storage:restrictedStorage}}));}
@@ -123,6 +147,7 @@ export function createPilot({publishableKey,createClient,storage,location,histor
    const exchanged=await auth.exchangeCodeForSession(code);
    const session=exchanged?.data?.session,token=session?.access_token,sessionUid=session?.user?.id;
    if(exchanged?.error)throw exchanged.error;
+   wipeFlows();
    stage='exchangeSession';
    if(typeof token!=='string'||!token||!UUID.test(sessionUid||''))throw new Error('session');
    stage='user';
