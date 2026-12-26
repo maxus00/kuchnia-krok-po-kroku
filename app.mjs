@@ -1,5 +1,74 @@
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.2";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.2";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.3";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.3";
+// Only initialise against a complete, matching shell. Old PWA tabs can receive
+// newer modules during a service worker transition. Never touch stored recipes
+// until this guard has passed.
+const SHELL_VERSION = "6.3";
+const REQUIRED_IDS = ["applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteStatus", "noteText", "parseRecipe", "pdfFile", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNote", "stepNoteText", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
+// Recovery export is read-only and only offered for nonempty, recognisable book data.
+// Keep the original raw data intact; do not seed, merge, or rewrite localStorage.
+function recoverySnapshot(){
+ try{
+  const raw=localStorage.getItem("kuchnia:book:v2");if(!raw)return null;
+  const book=JSON.parse(raw);
+  const object=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+  if(!object(book)||!Array.isArray(book.recipes)||!book.recipes.every(object)||
+     (book.notes!==undefined&&(!Array.isArray(book.notes)||!book.notes.every(object)))||
+     (book.portions!==undefined&&!object(book.portions))||
+     (book.originalEdition!=null&&!object(book.originalEdition)))return null;
+  const notes=book.notes||[],portions=book.portions||{},originalEdition=book.originalEdition||null;
+  if(!book.recipes.length&&!notes.length&&!Object.keys(portions).length&&!originalEdition)return null;
+  return {format:"kuchnia-krok-po-kroku",version:4,recipes:book.recipes,notes,portions,originalEdition};
+ }catch{return null;}
+}
+function addRecoveryBackup(box,message){
+ if(!recoverySnapshot())return;
+ const backup=document.createElement("button");backup.textContent="Zabezpiecz zapisaną książkę";
+ backup.addEventListener("click",()=>{
+  const data=recoverySnapshot();if(!data){message.textContent="Nie znaleziono zapisanej książki do bezpiecznego eksportu.";return;}
+  const download=document.createElement("a"),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  download.href=url;download.download="Kuchnia-kopia-awaryjna-"+new Date().toISOString().slice(0,10)+".json";
+  download.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  message.textContent="Przygotowano kopię zapisanej książki. Zapisz plik w aplikacji Pliki przed odświeżeniem.";
+ });
+ box.append(backup);
+}
+function showRecovery() {
+ const existing=document.getElementById("startupRecovery");
+ if(existing){
+  existing.hidden=false;
+  const message=document.getElementById("startupRecoveryMessage");
+  if(message){message.textContent="Aplikacja nie została jeszcze uruchomiona. Wersja strony i programu mogą być chwilowo różne. Nie usuwaj aplikacji ani danych.";addRecoveryBackup(existing,message);}
+  return;
+ }
+ const box=document.createElement("section");box.className="card";box.setAttribute("role","status");
+ const title=document.createElement("h3");title.textContent="Aktualizacja książki kucharskiej";
+ const message=document.createElement("p");message.textContent="Strona i program pochodzą z różnych wersji. Przepisy nie zostały usunięte przez tę operację. Nie usuwaj aplikacji ani jej danych.";
+ const check=document.createElement("button");check.textContent="Sprawdź aktualizację";
+ const reload=document.createElement("button");reload.textContent="Odśwież aplikację";
+ check.addEventListener("click",async()=>{
+  check.disabled=true;
+  try {
+   if(!("serviceWorker" in navigator))throw Error("Brak obsługi aktualizacji");
+   const reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+   await reg.update();
+   message.textContent="Sprawdzono aktualizację. Poczekaj chwilę, następnie wybierz „Odśwież aplikację”.";
+  }catch{message.textContent="Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.";}
+  finally{check.disabled=false;}
+ });
+ reload.addEventListener("click",()=>{
+  if(window.confirm("Odświeżyć stronę? Nie usuwamy zapisanych przepisów ani ustawień."))window.location.reload();
+ });
+ if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("controllerchange",()=>{message.textContent="Aktualizacja jest gotowa. Wybierz „Odśwież aplikację”."});
+ box.append(title,message,check,reload);
+ addRecoveryBackup(box,message);
+ const container=document.querySelector("main")||document.body;
+ container.prepend(box);
+}
+const shellMatches=document.getElementById("appShellVersion")?.textContent.trim()===SHELL_VERSION&&REQUIRED_IDS.every(id=>document.getElementById(id));
+if(!shellMatches){
+ showRecovery();
+} else {
 const $=id=>document.getElementById(id);
 const BOOK_KEY="kuchnia:book:v2";
 let custom=seedSchab([]),practiceNotes=[],portionConfigs={},originalEdition=null,recipe=ORIGINAL,state,storageOk=true,editing=null,editorOpen=false,dictation=null,pdfSequence=0;
@@ -208,3 +277,6 @@ $("tabIngredients").addEventListener("click",()=>{stopSpeech();setTab("ingredien
 $("reset").addEventListener("click",()=>{if(!confirm("Wyczyścić odhaczenia składników i bieżący krok? Przepis zostanie bez zmian."))return;stopVoice();stopSpeech();state=defaults();renderRecipe()});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopVoice();stopSpeech();stopDictation();stopNoteDictation();stopCalcMic()}});
 loadBook();renderRecipe();if(!Rec)$("voiceStatus").textContent="Rozpoznawanie mowy może być niedostępne; lektor i przyciski pozostają.";
+
+const recovery=document.getElementById("startupRecovery");if(recovery)recovery.hidden=true;
+}
