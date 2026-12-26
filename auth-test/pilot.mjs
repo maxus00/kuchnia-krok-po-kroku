@@ -5,6 +5,40 @@ const PENDING = STORAGE_KEY + ':pending';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUBLIC_KEY = /^sb_publishable_[A-Za-z0-9_-]+$/;
 const keys = [STORAGE_KEY,STORAGE_KEY+'-code-verifier',STORAGE_KEY+'-user',PENDING];
+// Fixed vocabulary only. Never display raw SDK error messages or callback parameters.
+const callbackCodes=new Set(['access_denied','invalid_request','invalid_client','server_error',
+ 'temporarily_unavailable','unauthorized_client','unsupported_response_type','invalid_scope',
+ 'bad_oauth_callback','bad_oauth_state','provider_disabled','provider_email_needs_verification',
+ 'signup_disabled','unexpected_failure']);
+const sdkCodes=new Set(['bad_code_verifier','flow_state_not_found','flow_state_expired',
+ 'bad_oauth_callback','bad_oauth_state','invalid_credentials','bad_jwt','session_not_found',
+ 'session_expired','user_not_found','provider_disabled','oauth_provider_not_supported',
+ 'provider_email_needs_verification','signup_disabled','email_not_confirmed','over_request_rate_limit',
+ 'request_timeout','unexpected_failure','validation_failed']);
+const statusCodes=new Set([400,401,403,404,409,422,429,500,501,502,503,504]);
+const labels={
+ startStorage:'A1 – nie można przygotować pamięci sesji.',
+ startSdk:'A2 – nie udało się rozpocząć logowania przez Google.',
+ callbackAddress:'B1 – nie udało się bezpiecznie usunąć parametrów powrotu z adresu.',
+ callbackProvider:'B2 – Google lub usługa logowania zwróciły błąd podczas powrotu.',
+ callbackMissing:'B3 – nie znaleziono rozpoczętej próby w tej karcie Safari.',
+ callbackExpired:'B4 – rozpoczęta próba wygasła lub znacznik czasu jest nieprawidłowy.',
+ callbackNoCode:'B5 – w odpowiedzi nie ma kodu PKCE.',
+ callbackStorage:'B6 – nie można odczytać pamięci sesji po powrocie.',
+ exchange:'C1 – wymiana kodu PKCE na sesję nie powiodła się.',
+ exchangeSession:'C2 – odpowiedź wymiany nie zawiera prawidłowej sesji.',
+ user:'D1 – serwer logowania nie potwierdził tożsamości.',
+ userMismatch:'D2 – tożsamość z serwera nie zgadza się z sesją.',
+ userUnconfirmed:'D3 – tożsamość nie ma potwierdzonego adresu e-mail.',
+ profileRequest:'E1 – nie udało się wykonać zapytania o uprawnienia.',
+ profileHttp:'E2 – serwer profilu zwrócił błąd.',
+ profileMismatch:'E3 – serwer nie potwierdził profilu dla tej samej tożsamości.'
+};
+const safeCode=(value,allowed)=>typeof value==='string'&&allowed.has(value)?value:'';
+const safeStatus=value=>typeof value==='number'&&statusCodes.has(value)?'HTTP '+value:'';
+function sdkSuffix(error){
+ return [safeCode(error?.code,sdkCodes),safeStatus(error?.status)].filter(Boolean).join(' / ');
+}
 const messages = {
  guest:['Tryb gościa','Brak dostępu do danych konta. Nie rozpoczęto połączenia z usługą logowania.'],
  disabled:['Tryb gościa – test niegotowy','Logowanie nie zostało jeszcze skonfigurowane.'],
@@ -23,7 +57,7 @@ export function createPilot({publishableKey,createClient,storage,location,histor
  let client=null,busy=false,state='guest';
  const rightUrl=()=>location.origin+location.pathname===RETURN;
  const configured=()=>PUBLIC_KEY.test(publishableKey||'')&&typeof createClient==='function';
- const show=s=>{state=s;render({state:s,title:messages[s][0],detail:messages[s][1],
+ const show=(s,diagnostic='',suffix='')=>{state=s;render({state:s,title:messages[s][0],detail:[messages[s][1], labels[diagnostic]||'',suffix&&('Kod techniczny: '+suffix)].filter(Boolean).join(' '),
   canSignIn:configured()&&rightUrl()&&!busy&&!['allowed','signoutFailed'].includes(s),
   canSignOut:!busy&&s==='allowed'});};
  // Only this test's known keys may be accessed, never other applications' storage.
@@ -42,52 +76,77 @@ export function createPilot({publishableKey,createClient,storage,location,histor
   return ok;
  }
  async function start(){
-  if(busy||state==='allowed'||!configured()||!rightUrl())return;
+  if(busy||['allowed','signoutFailed'].includes(state)||!configured()||!rightUrl())return;
   busy=true;show('starting');
+  let stage='startStorage';
   try {
    wipe();
    storage.setItem(PENDING,String(now()));
+   stage='startSdk';
    const {error}=await initClient().auth.signInWithOAuth({provider:'google',options:{
       redirectTo:RETURN,scopes:'openid email profile',queryParams:{prompt:'select_account'}}});
-   if(error)throw new Error('oauth');
+   if(error)throw error;
    // The successful SDK call redirects the existing tab. Do not start another flow.
-  }catch{await cleanup();busy=false;show('failed');}
+  }catch(error){const ok=await cleanup();busy=false;show(ok?'failed':'signoutFailed',stage,sdkSuffix(error));}
  }
  async function receive(){
   if(busy)return;
   if(!rightUrl()){show('wrong');return;}
   const search=new URLSearchParams(location.search);
-  const callback=search.has('code')||search.has('error')||search.has('error_description')||!!location.hash;
-  if(!callback){try{wipe();}catch{}show(configured()?'guest':'disabled');return;}
+  const fragment=new URLSearchParams(location.hash.replace(/^#/,''));
+  const callback=search.has('code')||search.has('error')||search.has('error_code')||search.has('error_description')||!!location.hash;
+  if(!callback){show(configured()?'guest':'disabled');return;}
   // Remove code/error/fragment from browser address before any token exchange.
-  try{history.replaceState(null,'',RETURN);}catch{show('failed');return;}
+  try{history.replaceState(null,'',RETURN);}catch{show('failed','callbackAddress');return;}
   if(!configured()){show('disabled');return;}
   busy=true;show('verifying');
+  let stage='callbackStorage',suffix='';
   try {
-   const pending=Number(storage.getItem(PENDING));
+   // Provider errors take precedence over a missing local marker: they can identify
+   // upstream configuration problems without relying on or echoing private error text.
+   const providerError=search.has('error')||search.has('error_code')||search.has('error_description')||
+    fragment.has('error')||fragment.has('error_code')||fragment.has('error_description');
+   if(providerError){
+    stage='callbackProvider';
+    suffix=[search.get('error'),search.get('error_code'),fragment.get('error'),fragment.get('error_code')]
+      .map(x=>safeCode(x,callbackCodes)).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).slice(0,2).join(' / ');
+    throw new Error('provider callback');
+   }
+   const pendingRaw=storage.getItem(PENDING),pending=Number(pendingRaw);
    storage.removeItem(PENDING);
+   if(pendingRaw==null){stage='callbackMissing';throw new Error('pending');}
+   if(!Number.isFinite(pending)||pending<=0||now()-pending>30*60*1000||now()<pending){stage='callbackExpired';throw new Error('pending expired');}
    const code=search.get('code');
-   if(!pending||now()-pending>30*60*1000||now()<pending||!code||search.has('error')||search.has('error_description'))throw new Error('callback');
+   if(!code){stage='callbackNoCode';throw new Error('code');}
+   stage='exchange';
    const auth=initClient().auth;
    const exchanged=await auth.exchangeCodeForSession(code);
    const session=exchanged?.data?.session,token=session?.access_token,sessionUid=session?.user?.id;
-   if(exchanged?.error||typeof token!=='string'||!token||!UUID.test(sessionUid||''))throw new Error('session');
+   if(exchanged?.error)throw exchanged.error;
+   stage='exchangeSession';
+   if(typeof token!=='string'||!token||!UUID.test(sessionUid||''))throw new Error('session');
+   stage='user';
    const checked=await auth.getUser(token),u=checked?.data?.user;
-   if(checked?.error||u?.id!==sessionUid||!u.email_confirmed_at)throw new Error('identity');
+   if(checked?.error)throw checked.error;
+   if(u?.id!==sessionUid){stage='userMismatch';throw new Error('identity');}
+   if(!u.email_confirmed_at){stage='userUnconfirmed';throw new Error('identity unconfirmed');}
    show('checking');
    // Use exactly the verified token rather than the mutable session managed by SDK.
+   stage='profileRequest';
    const response=await fetchImpl(PROJECT+'/rest/v1/rpc/hobby_my_profile',{
     method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
     body:'{}',cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
    });
    if(!response.ok){
-    if(response.status===401||response.status===403){const ok=await cleanup();busy=false;show(ok?'denied':'signoutFailed');return;}
+    stage='profileHttp';suffix=safeStatus(response.status);
+    if(response.status===401||response.status===403){const ok=await cleanup();busy=false;show(ok?'denied':'signoutFailed',stage,suffix);return;}
     throw new Error('profile');
    }
+   stage='profileMismatch';
    const data=await response.json();
    if(!Array.isArray(data)||data.length!==1||data[0]?.id!==u.id)throw new Error('profile mismatch');
    busy=false;show('allowed');
-  }catch{const ok=await cleanup();busy=false;show(ok?'failed':'signoutFailed');}
+  }catch(error){const ok=await cleanup();busy=false;show(ok?'failed':'signoutFailed',stage,suffix||sdkSuffix(error));}
  }
  async function signout(){
   if(busy||state!=='allowed')return;

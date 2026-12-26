@@ -1,5 +1,5 @@
 import {publishableKey} from './config.mjs';
-import {createPilot} from './pilot.mjs';
+import {createPilot} from './pilot.mjs?v=2';
 const status=document.getElementById('status'),detail=document.getElementById('detail');
 const signin=document.getElementById('signin'),signout=document.getElementById('signout');
 try{
