@@ -59,6 +59,57 @@ const ingredientNames=["mąki tortowej","świeżych drożdży","mleka","cukru","
 ORIGINAL.ingredients.forEach((item,i)=>{item.name=ingredientNames[i]});
 export const V5_ORIGINAL_ID=ORIGINAL.id;
 
+// Publiczny przepis na podstawie faktów z podanego źródła, opracowany na nowo.
+export const SCHAB_ID="user-schab-ze-sliwkami";
+export const SCHAB_SOURCE="https://gotujmy.pl/schab-pieczony-ze-sliwkami,przepisy-schab-pieczony-przepis,75820.html";
+export const SCHAB_SAMPLE={
+  id:SCHAB_ID,
+  title:"Schab pieczony ze śliwkami",
+  complete:true,
+  ingredients:[
+    {amount:"1 kg",name:"schabu bez kości"},
+    {amount:"3–4 szt.",name:"ząbków czosnku",note:"Przygotuj tylko wtedy, gdy mięso nie jest jeszcze zamarynowane."},
+    {amount:"ok. 12–16 szt.",name:"suszonych śliwek bez pestek",note:"Źródło podaje kilkanaście owoców; dopasuj do wielkości otworu."},
+    {amount:"do smaku",name:"soli",note:"Nie dosalaj ponownie już zamarynowanego mięsa."},
+    {amount:"do smaku",name:"pieprzu czarnego"},
+    {amount:"do smaku",name:"majeranku"},
+    {amount:"do skropienia",name:"oleju",note:"Źródło nie podaje ilości."},
+    {amount:"niewielka ilość",name:"wody",note:"Na dno brytfanny; źródło nie podaje ilości."}
+  ],
+  steps:[
+    {rid:"schab-step-hygiene",title:"Przygotuj miejsce pracy",instruction:"Umyj ręce i przygotuj deskę oraz nóż do surowego mięsa. Naszykuj brytfannę z pokrywką i termometr kuchenny.",note:"Nie myj surowego schabu pod kranem. Po pracy umyj ręce, przybory i blat. Nie używaj nieumytych przyborów do upieczonego mięsa."},
+    {rid:"schab-step-meat",title:"Przygotuj schab",instruction:"Osusz schab papierowym ręcznikiem.",ingredient:0},
+    {rid:"schab-step-tunnel",title:"Zrób kieszeń na śliwki",instruction:"Długim, wąskim nożem wykonaj centralny otwór wzdłuż kawałka mięsa. Pracuj ostrożnie, stabilnie układając schab na desce.",note:"Jeśli schab jest już nadziany, pomiń ten krok."},
+    {rid:"schab-step-prunes",title:"Nadziej śliwkami",instruction:"Wypełnij przygotowaną kieszeń suszonymi śliwkami bez pestek. Dopychaj delikatnie tak, aby owoce znalazły się na całej długości.",ingredient:2,note:"Gdy mięso jest już zamarynowane, ale bez śliwek, nadziej je teraz i od razu przejdź do pieczenia."},
+    {rid:"schab-step-salt",title:"Dopraw solą",instruction:"Lekko posól całą powierzchnię schabu.",ingredient:3,note:"Pomiń, jeśli schab jest już zamarynowany."},
+    {rid:"schab-step-pepper",title:"Dodaj pieprz",instruction:"Oprósz mięso czarnym pieprzem.",ingredient:4,note:"Pomiń, jeśli schab jest już zamarynowany."},
+    {rid:"schab-step-garlic",title:"Dodaj czosnek",instruction:"Obierz czosnek, przeciśnij przez praskę i rozprowadź równomiernie po schabie.",ingredient:1,note:"Pomiń, jeśli schab jest już zamarynowany."},
+    {rid:"schab-step-marjoram",title:"Dodaj majeranek",instruction:"Natrzyj schab majerankiem.",ingredient:5,note:"Pomiń, jeśli schab jest już zamarynowany."},
+    {rid:"schab-step-marinate",title:"Marynuj przez noc",instruction:"Przykryj mięso i pozostaw na noc w lodówce, aby nabrało aromatu.",note:"Przygotuj ten etap dzień wcześniej. Jeśli schab już się marynował, nie powtarzaj tego kroku."},
+    {rid:"schab-step-heat",title:"Rozgrzej piekarnik",instruction:"Nastaw piekarnik na 180°C (grzanie góra–dół).",note:"Jeśli mięso jest już zamarynowane i nadziane, rozpocznij przygotowanie od tego kroku."},
+    {rid:"schab-step-pan",title:"Ułóż mięso w brytfannie",instruction:"Przełóż schab do naczynia żaroodpornego z pokrywką."},
+    {rid:"schab-step-water",title:"Wlej wodę",instruction:"Dodaj trochę wody na dno brytfanny.",ingredient:7,note:"Nie zalewaj całego mięsa; ma powstać sok do podlewania."},
+    {rid:"schab-step-oil",title:"Skrop mięso olejem",instruction:"Skrop powierzchnię schabu niewielką ilością oleju.",ingredient:6},
+    {rid:"schab-step-covered",title:"Piecz pod przykryciem",instruction:"Przykryj brytfannę i umieść w piekarniku. W trakcie co pewien czas ostrożnie polewaj schab powstającym sosem.",note:"Źródłowy czas to ok. 90 min w 180°C. Sprawdź temperaturę już po ok. 45–60 min i później regularnie. Grubość mięsa i piekarnik wpływają na czas."},
+    {rid:"schab-step-uncovered",title:"Odkryj i zrumień",instruction:"Gdy mięso jest bliskie wymaganej temperatury, zdejmij pokrywkę. Podlewaj w trakcie rumienienia.",note:"Źródło przewiduje dodatkowo ok. 30 min, ale to orientacyjny czas. Nie piecz dłużej tylko dlatego, że czas z przepisu jeszcze nie upłynął."},
+    {rid:"schab-step-check",title:"Sprawdź temperaturę",instruction:"Zmierz temperaturę w najgrubszej części mięsa i oddzielnie w nadzieniu na środku schabu.",note:"Minimum USDA dla pieczeni wieprzowej to 63°C w mięsie oraz co najmniej 3 min odpoczynku. Nadzienie mające kontakt z surowym mięsem powinno osiągnąć 74°C. Jeśli nie, piecz dalej i mierz ponownie; używaj termometru, nie samego zegara."},
+    {rid:"schab-step-rest",title:"Odstaw do odpoczynku",instruction:"Po osiągnięciu bezpiecznej temperatury wyjmij schab. Odczekaj co najmniej 3 minuty; dla łatwiejszego krojenia najlepiej 10–15 minut.",note:"Jeżeli chcesz podać na gorąco, luźno osłoń pieczeń."},
+    {rid:"schab-step-serve",title:"Pokrój i podaj",instruction:"Pokrój mięso w poprzek i polej sosem z pieczenia. Można je jeść na obiad albo po schłodzeniu jako wędlinę."}
+  ],
+  notice:"Źródło: Gotujmy.pl, autorka Śliweczka (5/5, 9 głosów). Przepis zakłada 1 kg schabu i marynowanie przez noc. Jeśli mięso już się marynowało, nie przyprawiaj ponownie. Jeżeli nie ma śliwek, wykonaj kieszeń i nadziej je teraz. Dalej przejdź do pieczenia. Czas pieczenia orientacyjny; kontroluj termometrem mięso i nadzienie."
+};
+SCHAB_SAMPLE.ingredients.forEach((v,i)=>{v.rid="schab-ing-"+(i+1)});
+// Wstaw tylko brakujący przepis. Istniejące wydanie, notatki i kolejność są nienaruszone.
+export function seedSchab(recipes){
+ if(recipes.some(r=>r.id===SCHAB_ID))return recipes;
+ return [...recipes,validateRecipe(SCHAB_SAMPLE)];
+}
+export function recipeLinkSelection(search){
+ const slug=new URLSearchParams(search).get("recipe");
+ return slug==="schab"?SCHAB_ID:slug==="rogaliki"?ORIGINAL.id:null;
+}
+
+
 export const LIMITS={recipes:100,ingredients:100,steps:100,source:150000,field:4000,title:160};
 const tidy=x=>String(x??"").trim();
 const noteSplit=x=>{const [first,...rest]=tidy(x).split("|");return [tidy(first),tidy(rest.join("|"))]};
@@ -139,12 +190,12 @@ export function validateRecipe(r,allowOriginal=false){
  return out;
 }
 export function mergeRecipes(current,incoming){
- if(!Array.isArray(incoming)||incoming.length>LIMITS.recipes)throw Error("Kopia ma nieprawidłową liczbę przepisów.");
+ if(!Array.isArray(incoming)||incoming.length>LIMITS.recipes+1)throw Error("Kopia ma nieprawidłową liczbę przepisów.");
  const validated=incoming.map(validateRecipe);
  if(validated.some(r=>!r.ingredients.length||!r.steps.length))throw Error("Pusta lista składników lub kroków w kopii.");
  const out=current.slice(),ids=new Set(out.map(r=>r.id));
  for(const recipe of validated){if(ids.has(recipe.id))continue;out.push(recipe);ids.add(recipe.id)}
- if(out.length>LIMITS.recipes)throw Error("Książka może przechować do "+LIMITS.recipes+" własnych przepisów.");
+ if(out.filter(r=>r.id!==SCHAB_ID).length>LIMITS.recipes)throw Error("Książka może przechować do "+LIMITS.recipes+" własnych przepisów.");
  return out;
 }
 export function normalizeCommand(raw){return tidy(raw).toLocaleLowerCase("pl").replace(/[.,!?;:]+$/g,"").replace(/\s+/g," ").replace(/^o\s+k(?:ej)?$/,"ok")}
