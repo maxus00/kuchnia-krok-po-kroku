@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://gcdugbdtmfwmmkazyefg.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'; img-src 'none'">
+<title>Pilot logowania • test techniczny</title>
+<link rel="stylesheet" href="./pilot.css">
+<script defer src="./vendor/supabase-2.121.0.js"></script>
+<script type="module" src="./main.mjs"></script>
+</head>
+<body><main>
+<header><p>TEST TECHNICZNY • KONTA APLIKACJI</p><h1>Pilot logowania</h1><p>Próba Google i kontroli dostępu. Nie otwiera przepisów, instrumentów ani kartoteki roweru.</p></header>
+<section aria-label="Wynik testu">
+<h2 id="status" role="status" aria-live="polite">Tryb gościa</h2>
+<p id="detail">Brak dostępu do danych konta. Nie rozpoczęto połączenia z usługą logowania.</p>
+<button id="signin" disabled>Zaloguj przez Google</button>
+<button id="signout" hidden>Wyloguj test</button>
+<p class="hint">Logowanie jest dobrowolne. Wynik pokazuje tylko stan kontroli, bez adresu e-mail i identyfikatorów. Wylogowanie dotyczy wyłącznie tej próby, nie kont w innych aplikacjach.</p>
+</section>
+</main></body></html>

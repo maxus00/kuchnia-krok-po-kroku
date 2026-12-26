@@ -1,0 +1,12 @@
+:root{color-scheme:light;font:100%/1.55 system-ui,sans-serif;background:#f4f7f1;color:#273d32}
+*{box-sizing:border-box}
+body{margin:0;padding:24px}
+main{max-width:640px;margin:auto}
+header,section{background:white;border:1px solid #d5e0d1;border-radius:20px;padding:24px;margin:12px 0}
+header>p:first-child{font-size:.8rem;letter-spacing:.08em;font-weight:700;color:#547764}
+h1,h2{line-height:1.2}
+button{font:inherit;font-weight:600;min-height:48px;padding:10px 18px;border:1px solid #335d45;border-radius:12px;background:#335d45;color:white}
+button:disabled{opacity:.55}
+button[hidden]{display:none}
+button:focus-visible{outline:3px solid #a87d34;outline-offset:3px}
+.hint{font-size:.9rem;color:#55685d}
