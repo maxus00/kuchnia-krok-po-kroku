@@ -1,14 +1,14 @@
 'use strict';
 const ROOT = new URL('./', self.registration.scope);
 const PREFIX = 'kuchnia-static:' + ROOT.pathname + ':';
-const CACHE = PREFIX + 'v6.1-20261226';
+const CACHE = PREFIX + 'v6.2-20261226';
 // Every release must refresh the hashes below and the versioned module URLs.
 // A hash mismatch keeps the existing worker active rather than mixing releases.
 const CORE = {
-  "index.html": "5a5f888934ba4d221a9c332aefe5e3ef811e47786872c631bca01e3bf808491e",
-  "app.mjs?v=6.1": "c339ed0fe5b363e6e62b0036ae58f2f7ffbe6b3f0790279360f182f60b81c7e3",
-  "recipes.mjs?v=6.1": "6f4d80779bc6fa65385963ffbdc9887bf1735cde5b868cf6e0ce8514b26f5a7e",
-  "calc.mjs?v=6.1": "1fbfab5d66743dc53ef0860b707f57f03c07cff706efa01b2e8afb9e36578eee",
+  "index.html": "53174e39fb35abf24ce77889c8cd01ddee98e0a4b4e3887833a9d222bfb76264",
+  "app.mjs?v=6.2": "72ebda999f0d1eb5fae4e3789ecaa0934f7495cb77c09ac6dfe5ef8ce4eac3af",
+  "recipes.mjs?v=6.2": "6f4d80779bc6fa65385963ffbdc9887bf1735cde5b868cf6e0ce8514b26f5a7e",
+  "calc.mjs?v=6.2": "d95e971f4c2e8f6a1acefb0444471b926b46052257645b5cb0e7d77a4bddad68",
   "manifest.webmanifest": "9029a1dc183b4109d11fc3efa53f2488bfb85e12016c1e886576c6a7eb16ad05",
   "icon-192.png": "ddc1c194569503a9483075537dde23888f21b8dc9738220cc1d89175843ff9fa",
   "icon-512.png": "e3543cec763fb3f9f5c9b8f190224b8539ee8645c886b0320e9569edb13a248b"

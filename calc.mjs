@@ -105,8 +105,74 @@ export function displayScaledIngredient(item,factor){
  return scaleAmount(item.amount,factor);
 }
 export function scaleNote(note,factor){if(!note||factor===1)return note;return note.replace(/\b(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)(?=\s+łyżk)/giu,(_,a,b)=>fmt(Number(a.replace(",","."))*factor)+"–"+fmt(Number(b.replace(",","."))*factor))}
+// Reverse scaling uses only explicit, single quantities, never approximations or ranges.
+const reverseUnits={
+ g:{label:"g",dimension:"mass",factor:1},kg:{label:"kg",dimension:"mass",factor:1000},
+ dag:{label:"dag",dimension:"mass",factor:10},mg:{label:"mg",dimension:"mass",factor:.001},
+ ml:{label:"ml",dimension:"volume",factor:1},l:{label:"l",dimension:"volume",factor:1000},
+ count:{label:"szt.",dimension:"count",factor:1},clove:{label:"ząbki",dimension:"clove",factor:1},
+ tablespoon:{label:"łyżki",dimension:"tablespoon",factor:1},teaspoon:{label:"łyżeczki",dimension:"teaspoon",factor:1},
+ glass:{label:"szklanki",dimension:"glass",factor:1},pack:{label:"opakowania",dimension:"pack",factor:1},
+ cube:{label:"kostki",dimension:"cube",factor:1}
+};
+function reverseUnit(raw){
+ const s=String(raw||"").trim().toLocaleLowerCase("pl");
+ if(!s||/^(?:szt\.?|sztuk[ia]?)$/.test(s))return "count";
+ if(/^(?:kg|kilogram(?:a|ów|y)?)$/.test(s))return "kg";
+ if(/^(?:dag|dkg|dekagram(?:a|ów|y)?)$/.test(s))return "dag";
+ if(s==="mg")return "mg";
+ if(/^(?:g|gram(?:a|ów|y)?)$/.test(s))return "g";
+ if(/^(?:ml|mililitr(?:a|ów|y)?)$/.test(s))return "ml";
+ if(/^(?:l|litr(?:a|ów|y)?)$/.test(s))return "l";
+ if(/^ząb(?:ek|ki|ków)$/.test(s))return "clove";
+ if(/^łyżecz(?:ka|ki|ek)$/.test(s))return "teaspoon";
+ if(/^łyż(?:ka|ki|ek)$/.test(s))return "tablespoon";
+ if(/^szklank(?:a|i|ek)$/.test(s))return "glass";
+ if(/^opakowa(?:nie|nia|ń)$/.test(s))return "pack";
+ if(/^kost(?:ka|ki|ek)$/.test(s))return "cube";
+ return null;
+}
+export function reverseBaseline(item){
+ if(!item||!item.amount||/^\s*(?:\d|[½¼¾⅓⅔]|kg\b|g\b|ml\b|l\b)/iu.test(item.name||""))return null;
+ const raw=String(item.amount).trim();
+ const m=raw.match(new RegExp(String.raw`^(${number})(?:\s*(${units}))?$`,"iu"));
+ if(!m)return null;
+ const unit=reverseUnit(m[2]),quantity=num(m[1]);
+ if(!unit||!Number.isFinite(quantity)||quantity<=0)return null;
+ const choices=Object.entries(reverseUnits).filter(([,u])=>u.dimension===reverseUnits[unit].dimension)
+ .map(([id,u])=>({id,label:u.label}));
+ return {quantity,unit,choices,original:raw};
+}
+export function parsePossessed(raw){
+ const s=String(raw??"").trim();
+ if(!/^\d+(?:[.,]\d+)?$/.test(s))return null;
+ const n=Number(s.replace(",","."));
+ return Number.isFinite(n)&&n>0&&n<=1e9?n:null;
+}
+export function reversePortions({base,item,quantity,unit}){
+ const ref=reverseBaseline(item), q=parsePossessed(quantity);
+ if(!ref)throw Error("Wybierz składnik z jedną dokładną ilością bazową.");
+ if(q===null)throw Error("Podaj dodatnią ilość posiadanego składnika, np. 1,4.");
+ if(!Number.isInteger(base)||base<1||base>100000)throw Error("Najpierw podaj liczbę porcji z pełnego przepisu.");
+ const selected=Object.hasOwn(reverseUnits,unit)?reverseUnits[unit]:null;
+ if(!selected||selected.dimension!==reverseUnits[ref.unit].dimension)throw Error("Wybierz jednostkę zgodną z jednostką składnika.");
+ const factor=q*selected.factor/(ref.quantity*reverseUnits[ref.unit].factor),target=base*factor;
+ if(!Number.isFinite(factor)||factor<=0||factor>1000||target>100000)throw Error("Wynik jest poza obsługiwanym zakresem.");
+ return {factor,target,quantity:q,unit,reference:ref.original};
+}
 export function validPortionConfig(raw){
  if(!raw||typeof raw!=="object")return null;
- const base=Number(raw.base),target=Number(raw.target);if(!Number.isInteger(base)||base<1||base>100000||!Number.isInteger(target)||target<1||target>100000||target/base>1000)return null;
- return {base,target,unit:String(raw.unit||"szt.").trim().slice(0,30)||"szt."};
+ const base=Number(raw.base),target=Number(raw.target);if(!Number.isInteger(base)||base<1||base>100000||!Number.isFinite(target)||target<=0||target>100000||target/base>1000)return null;
+ const unit=String(raw.unit||"szt.").trim().slice(0,30)||"szt.";
+ if(raw.mode==="ingredient"){
+  const ref=raw.reference;
+  if(!ref||typeof ref!=="object"||typeof ref.rid!=="string"||!ref.rid||typeof ref.original!=="string"||!ref.original||!Object.hasOwn(reverseUnits,ref.unit))return null;
+  try {
+   const calc=reversePortions({base,item:{amount:ref.original,name:"składnik"},quantity:ref.quantity,unit:ref.unit});
+   if(Math.abs(calc.target-target)>Math.max(1e-10,target*1e-12))return null;
+   return {base,target:calc.target,unit,mode:"ingredient",reference:{rid:ref.rid.slice(0,160),original:ref.original.slice(0,160),quantity:calc.quantity,unit:ref.unit}};
+  }catch{return null;}
+ }
+ if(!Number.isInteger(target)||target<1)return null;
+ return {base,target,unit};
 }

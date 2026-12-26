@@ -1,5 +1,5 @@
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig} from "./calc.mjs?v=6.1";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.1";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.2";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.2";
 const $=id=>document.getElementById(id);
 const BOOK_KEY="kuchnia:book:v2";
 let custom=seedSchab([]),practiceNotes=[],portionConfigs={},originalEdition=null,recipe=ORIGINAL,state,storageOk=true,editing=null,editorOpen=false,dictation=null,pdfSequence=0;
@@ -89,10 +89,46 @@ function readPortionConfigs(value,allowed){const out={};if(value&&typeof value==
 function currentFactor(){const cfg=portionConfigs[recipe.id];return cfg?cfg.target/cfg.base:1}
 function displayAmount(item){return displayScaledIngredient(item,currentFactor())}
 function stepAmount(step){if(step.portionQuantity)return scaleAmount(step.portionQuantity,currentFactor())+" ("+recipe.ingredients[step.ingredient].name.toLowerCase()+")";const item=recipe.ingredients[step.ingredient];if(!item)return "";const a=displayAmount(item);if(!a)return item.name;return step.partial?"Część z odmierzonej ilości "+a+" ("+item.name+"). Nie dodawaj całej porcji ponownie.":a+" "+item.name}
-function renderPortions(){const cfg=portionConfigs[recipe.id];$("baseYield").value=cfg?.base??"";$("targetYield").value=cfg?.target??"";$("yieldUnit").value=cfg?.unit??(recipe.original?"rogalików":"szt.");const factor=currentFactor();$("portionSummary").textContent=cfg?"Porcje: "+cfg.target+" "+cfg.unit+" • ×"+fmt(factor):"Ile porcji wychodzi z przepisu?";$("portionStatus").textContent=cfg?"Oryginał: "+cfg.base+" "+cfg.unit+". Cel: "+cfg.target+" "+cfg.unit+" (×"+fmt(factor)+")."+(factor!==1?" Rozpoznane ilości w liście i powiązanych krokach przeliczone. Ilości oznaczone do ręcznego przeliczenia nie zostały zmienione. Składniki „do smaku” oraz szczypty oceń samodzielnie. Ułamkowe jajka lub żółtka można roztrzepać i odmierzyć proporcjonalnie na wadze. Własne kroki z wpisanymi ilościami wymagają ręcznej kontroli.":" Ilości oryginalne."):"Ustal liczbę porcji z pełnego przepisu. Nie zmieniamy oryginalnych ilości."}
-function applyPortionConfig(cfg){const factor=cfg.target/cfg.base,old=currentFactor();if(factor!==old&&state.checked.length&&!confirm("Zmiana proporcji zmienia ilości składników. Wyzerować odhaczenia dla tego przepisu? Pozycja przygotowania pozostanie."))return;const candidate={...portionConfigs,[recipe.id]:cfg};if(!saveBook(custom,recipe.id,practiceNotes,candidate)){$("portionStatus").textContent="Nie udało się zapisać ustawienia.";return}portionConfigs=candidate;if(factor!==old)state.checked=[];stopSpeech();renderPortions();buildIngredients();renderStep();save()}
+function renderReverseChoices(cfg){
+ const select=$("reverseIngredient"), prior=cfg?.mode==="ingredient"?cfg.reference.rid:select.value;
+ select.replaceChildren();
+ const blank=document.createElement("option");blank.value="";blank.textContent="Wybierz składnik";select.append(blank);
+ for(const item of recipe.ingredients){if(!reverseBaseline(item))continue;const option=document.createElement("option");option.value=item.rid;option.textContent=item.name+" — "+item.amount;select.append(option)}
+ select.value=[...select.options].some(o=>o.value===prior)?prior:"";
+ if(cfg?.mode==="ingredient"&&select.value===cfg.reference.rid){$("reverseQuantity").value=String(cfg.reference.quantity).replace(".",",");renderReverseUnits(cfg.reference.unit);}
+ else {$("reverseQuantity").value="";renderReverseUnits();}
+
+ $("reverseStatus").textContent=select.options.length<=1?"Ten przepis nie ma składników z pojedynczą, dokładnie określoną ilością.":cfg?.mode==="ingredient"?(recipe.ingredients.find(i=>i.rid===cfg.reference.rid)?.amount===cfg.reference.original?"Przeliczenie jest zapisane.":"Ilość bazowa wybranego wcześniej składnika została zmieniona. Ponownie wybierz składnik i przelicz lub przywróć ilości oryginalne."):"Ilości przybliżone, zakresy i składniki do smaku nie mogą być podstawą przeliczenia.";
+}
+function renderReverseUnits(preferred){
+ const item=recipe.ingredients.find(i=>i.rid===$("reverseIngredient").value);
+ const ref=reverseBaseline(item), select=$("reverseUnit");select.replaceChildren();
+ for(const choice of ref?.choices||[]){const o=document.createElement("option");o.value=choice.id;o.textContent=choice.label;select.append(o)}
+ select.value=ref?.choices.some(o=>o.id===preferred)?preferred:ref?.unit||"";
+ select.disabled=!ref;$("reverseQuantity").disabled=!ref;$("applyReverse").disabled=!ref;
+}
+function renderPortions(){
+ const cfg=portionConfigs[recipe.id];$("baseYield").value=cfg?.base??"";$("targetYield").value=cfg?.mode==="ingredient"?"":cfg?.target??"";$("yieldUnit").value=cfg?.unit??(recipe.original?"rogalików":"szt.");
+ const factor=currentFactor(),reverse=cfg?.mode==="ingredient";
+ $("portionSummary").textContent=cfg?"Porcje: "+(reverse?"ok. ":"")+fmt(cfg.target)+" "+cfg.unit+" • ×"+fmt(factor):"Ile porcji wychodzi z przepisu?";
+ $("portionStatus").textContent=cfg?"Oryginał: "+cfg.base+" "+cfg.unit+". "+(reverse?"Wynik szacunkowy: ":"Cel: ")+fmt(cfg.target)+" "+cfg.unit+" (×"+fmt(factor)+")."+(factor!==1?" Rozpoznane ilości w liście i powiązanych krokach przeliczone. Ilości oznaczone do ręcznego przeliczenia nie zostały zmienione. Składniki „do smaku” oraz szczypty oceń samodzielnie. Ułamkowe jajka lub żółtka można roztrzepać i odmierzyć proporcjonalnie na wadze. Własne kroki z wpisanymi ilościami wymagają ręcznej kontroli.":" Ilości oryginalne."):"Ustal liczbę porcji z pełnego przepisu. Nie zmieniamy oryginalnych ilości.";
+ renderReverseChoices(cfg);
+}
+function applyPortionConfig(cfg){const factor=cfg.target/cfg.base,old=currentFactor();if(factor!==old&&state.checked.length&&!confirm("Zmiana proporcji zmienia ilości składników. Wyzerować odhaczenia dla tego przepisu? Pozycja przygotowania pozostanie."))return false;const candidate={...portionConfigs,[recipe.id]:cfg};if(!saveBook(custom,recipe.id,practiceNotes,candidate)){$("portionStatus").textContent="Nie udało się zapisać ustawienia.";return false;}portionConfigs=candidate;if(factor!==old)state.checked=[];stopSpeech();renderPortions();buildIngredients();renderStep();save();return true}
 function setPortions(){const base=Number($("baseYield").value),rawTarget=$("targetYield").value.trim();const cfg=validPortionConfig({base,target:rawTarget?Number(rawTarget):base,unit:$("yieldUnit").value});if(!cfg){$("portionStatus").textContent="Wpisz poprawną, dodatnią, całkowitą liczbę porcji w zakresie 1–100 000.";return}applyPortionConfig(cfg)}
-$("applyPortions").addEventListener("click",setPortions);$("resetPortions").addEventListener("click",()=>{const cfg=portionConfigs[recipe.id];if(cfg)applyPortionConfig({...cfg,target:cfg.base});});
+function setReversePortions(){
+ try {
+  const base=Number($("baseYield").value),old=portionConfigs[recipe.id],item=recipe.ingredients.find(i=>i.rid===$("reverseIngredient").value);
+  if(old&&old.base!==base)throw Error("Liczba porcji bazowych została zmieniona. Najpierw zapisz nową wartość bazową w zwykłym przeliczeniu.");
+  const answer=reversePortions({base,item,quantity:$("reverseQuantity").value,unit:$("reverseUnit").value});
+  const cfg=validPortionConfig({base,target:answer.target,unit:$("yieldUnit").value,mode:"ingredient",reference:{rid:item.rid,original:answer.reference,quantity:answer.quantity,unit:answer.unit}});
+  if(!cfg)throw Error("Nieprawidłowa konfiguracja przeliczenia.");
+  if(applyPortionConfig(cfg))$("reverseStatus").textContent="Wynik: około "+fmt(cfg.target)+" "+cfg.unit+". Wszystkie rozpoznane ilości przeliczone proporcjonalnie (×"+fmt(answer.factor)+").";
+ }catch(err){$("reverseStatus").textContent=err.message;}
+}
+$("applyPortions").addEventListener("click",setPortions);$("resetPortions").addEventListener("click",()=>{const cfg=portionConfigs[recipe.id];if(cfg)applyPortionConfig({base:cfg.base,target:cfg.base,unit:cfg.unit});});
+$("reverseIngredient").addEventListener("change",()=>{renderReverseUnits();$("reverseQuantity").value="";$("reverseStatus").textContent="Wpisz ilość, którą masz."});
+$("applyReverse").addEventListener("click",setReversePortions);
 let calcRec=null,calcResult=null,calcRestoreVoice=false;
 function renderCalculation(){const el=$("calcResult");el.replaceChildren();if(!calcResult){$("calcRead").disabled=true;return}$("calcRead").disabled=false;function row(title,value,sub=""){const box=document.createElement("div");box.className="calc-result";const label=document.createElement("span");label.textContent=title;const strong=document.createElement("strong");strong.textContent=value;box.append(label,strong);if(sub){const p=document.createElement("small");p.textContent=sub;box.append(p)}el.append(box)}if(calcResult.type==="portions"){for(const r of calcResult.rows)row(r.count+" porcji",fmt(r.each)+" "+r.unit+" / porcję",r.distribution?"Dokładny podział pełnymi jednostkami: "+r.distribution:"")}else row("Wynik",fmt(calcResult.value))}
 function calculate(read=false){try{calcResult=parseCalculation($("calcText").value);renderCalculation();$("calcStatus").textContent="";if(read)readCalc()}catch(e){calcResult=null;renderCalculation();$("calcStatus").textContent=e.message}}
