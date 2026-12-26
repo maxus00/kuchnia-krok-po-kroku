@@ -148,7 +148,8 @@ function normalizedText(text){
  return t.replace(/(?:^|[.!?]\s+|\n)(składniki|skladniki|przygotowanie|wykonanie|sposób przygotowania|sposob przygotowania|przepis|uwagi|wskazówki)\s*:/giu,(m,h)=>"\n"+h+":\n");
 }
 export function parseRecipe(text){
- const raw=normalizedText(text).slice(0,LIMITS.source);
+ if(String(text??"").length>LIMITS.source)throw Error("Tekst źródłowy przekracza limit. Skróć go bez utraty treści.");
+ const raw=normalizedText(text);
  const lines=raw.split("\n").map(tidy).filter(Boolean);
  let title="", ingredients=[],steps=[],notes=[],section="title";
  for(const l of lines){
@@ -164,11 +165,14 @@ export function parseRecipe(text){
    if(section==="steps"){const cleaned=l.replace(/^teraz\s+(?:przepis|przygotowanie)\s*[:.]?\s*/iu,"");const pieces=cleaned.split(/\s+(?=\d+[.)]\s)/).map(tidy).filter(Boolean);if(pieces.length===1&&pieces[0].length>100&&!/^\d+[.)]\s/.test(pieces[0]))steps.push(...pieces[0].split(/(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ])/u));else steps.push(...pieces)}
    if(section==="notes")notes.push(l);
  }
- return {title:title||"",ingredients:ingredients.slice(0,LIMITS.ingredients).map(x=>x.replace(/^[-•*]\s*/,"")),steps:steps.flatMap(splitExplicitActions).slice(0,LIMITS.steps).map((x,i)=>formatStep(stepLine(x,i))),notice:notes.join("\n")};
+ const split=steps.flatMap(splitExplicitActions);
+ if(ingredients.length>LIMITS.ingredients||split.length>LIMITS.steps)throw Error("Rozpoznano więcej niż 100 składników lub kroków. Podziel przepis — nie obcinam tekstu.");
+ return {title:title||"",ingredients:ingredients.map(x=>x.replace(/^[-•*]\s*/,"")),steps:split.map((x,i)=>formatStep(stepLine(x,i))),notice:notes.join("\n")};
 }
 export function editorRecipe({id,title,ingredients,steps,notice,complete=true}){
  const cleanTitle=tidy(title).slice(0,LIMITS.title);
- const rows=(s,n)=>String(s??"").split("\n").map(tidy).filter(Boolean).slice(0,n).map(x=>x.slice(0,LIMITS.field));
+ const rows=(s,n)=>{const all=String(s??"").split("\n").map(tidy).filter(Boolean);if(all.length>n||all.some(x=>x.length>LIMITS.field))throw Error("Przekroczono limit pozycji lub długości tekstu. Niczego nie obcinam; popraw pola.");return all};
+ if(tidy(title).length>LIMITS.title||tidy(notice).length>LIMITS.field)throw Error("Tytuł lub uwagi są za długie. Niczego nie obcinam.");
  const ing=rows(ingredients,LIMITS.ingredients).map(ingredientLine).filter(x=>x.name);
  const st=rows(steps,LIMITS.steps).map(stepLine).filter(x=>x.instruction);
  if(!cleanTitle||!ing.length||!st.length)throw Error("Podaj nazwę, co najmniej jeden składnik i jeden krok.");
@@ -178,7 +182,12 @@ export function formatIngredient(i){return [i.amount,i.name].filter(Boolean).joi
 export function formatStep(s){return s.instruction+(s.note?" | "+s.note:"")}
 export function validateRecipe(r,allowOriginal=false){
  if(!r||typeof r!=="object"||typeof r.id!=="string"||!(/^user-[a-z0-9-]{1,80}$/i.test(r.id)||allowOriginal&&r.id===ORIGINAL.id)||!tidy(r.title)||!Array.isArray(r.ingredients)||!Array.isArray(r.steps)||!r.ingredients.length||!r.steps.length||r.ingredients.length>LIMITS.ingredients||r.steps.length>LIMITS.steps)throw Error("Nieprawidłowy przepis w kopii.");
- const str=x=>typeof x==="string"?x.slice(0,LIMITS.field):"";
+ const str=x=>{
+  if(x==null)return "";
+  if(typeof x!=="string"||x.length>LIMITS.field)throw Error("Nieprawidłowy lub zbyt długi tekst w kopii. Nie obcinam danych.");
+  return x;
+ };
+ if(typeof r.title!=="string"||r.title.length>LIMITS.title)throw Error("Nieprawidłowy tytuł w kopii.");
  const ingredients=r.ingredients.map(i=>({rid:validRid(i?.rid)?i.rid:undefined,amount:str(i?.amount),name:str(i?.name),note:str(i?.note)}));
  if(ingredients.some(i=>!i.name))throw Error("Składnik nie ma nazwy.");
  const steps=r.steps.map((s,i)=>{const out={rid:validRid(s?.rid)?s.rid:undefined,title:str(s?.title)||"Etap "+(i+1),instruction:str(s?.instruction),note:str(s?.note)};
@@ -191,7 +200,7 @@ export function validateRecipe(r,allowOriginal=false){
 }
 export function mergeRecipes(current,incoming){
  if(!Array.isArray(incoming)||incoming.length>LIMITS.recipes+1)throw Error("Kopia ma nieprawidłową liczbę przepisów.");
- const validated=incoming.map(validateRecipe);
+ const validated=incoming.map(r=>validateRecipe(r));
  if(validated.some(r=>!r.ingredients.length||!r.steps.length))throw Error("Pusta lista składników lub kroków w kopii.");
  const out=current.slice(),ids=new Set(out.map(r=>r.id));
  for(const recipe of validated){if(ids.has(recipe.id))continue;out.push(recipe);ids.add(recipe.id)}
@@ -295,7 +304,7 @@ export function preservePositionState(oldRecipe,newRecipe,state){
  const checked=newRecipe.ingredients.flatMap((row,i)=>checkedIds.has(row.rid)?[i]:[]);
  // A newly inserted ingredient is not confirmed, even if the guided list was previously finished.
  const added=newRecipe.ingredients.length>oldRecipe.ingredients.length;
- return {...state,checked,step:indexFor(oldRecipe.steps,newRecipe.steps,state.step),ingredient:indexFor(oldRecipe.ingredients,newRecipe.ingredients,state.ingredient),guidedDone:state.guidedDone&&!added};
+ return {...state,checked,step:indexFor(oldRecipe.steps,newRecipe.steps,state.step),ingredient:indexFor(oldRecipe.ingredients,newRecipe.ingredients,state.ingredient),guidedDone:state.guidedDone&&!added&&checked.length===newRecipe.ingredients.length};
 }
 export function stepSpeechParts(recipe,index,quantity,notes=[]){
  const step=recipe.steps[index];
