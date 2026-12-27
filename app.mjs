@@ -1,14 +1,14 @@
-import {createScopedStorage,createKitchenAccountsBridge,describeKitchenSnapshot,recipeToShare,copySharedRecipeToBook} from "./accounts-adapter.mjs?v=6.6.3";
-import {mountAccountPanel} from "./accounts-panel.mjs?v=6.6.3";
-import {ACCOUNTS_CONFIG} from "./accounts-config.mjs?v=6.6.3";
-import {snapshotStore} from "./storage.mjs?v=6.6.3";
-import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.6.3";
-import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.6.3";
+import {createScopedStorage,createKitchenAccountsBridge,describeKitchenSnapshot,recipeToShare,copySharedRecipeToBook} from "./accounts-adapter.mjs?v=6.6.4";
+import {mountAccountPanel} from "./accounts-panel.mjs?v=6.6.4";
+import {ACCOUNTS_CONFIG} from "./accounts-config.mjs?v=6.6.4";
+import {snapshotStore} from "./storage.mjs?v=6.6.4";
+import {parseCalculation,fmt,scaleAmount,scaleNote,displayScaledIngredient,validPortionConfig,reverseBaseline,reversePortions} from "./calc.mjs?v=6.6.4";
+import {ORIGINAL,LIMITS,parseRecipe,editorRecipe,formatIngredient,formatStep,mergeRecipes,commandKind,targetFor,mergeNotes,preserveRowIds,migrateNoteTargets,LEGACY_STEP_TO_NEW,V4_STEP_IDS,validateRecipe,editRecipePosition,preservePositionState,stepSpeechParts,SCHAB_ID,SCHAB_SAMPLE,SCHAB_SOURCE,seedSchab,recipeLinkSelection} from "./recipes.mjs?v=6.6.4";
 // Only initialise against a complete, matching shell. Old PWA tabs can receive
 // newer modules during a service worker transition. Never touch stored recipes
 // until this guard has passed.
-const SHELL_VERSION = "6.6.3";
-const REQUIRED_IDS = ["accountsPanel","accountsScope","accountsLockMessage","kitchenWorkspace","allNotes", "applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "generalNotes", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPosition-edit", "guidedPosition-insert", "guidedPosition-move", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientPractice", "ingredientProgress", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteRecoveryDraft","noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionRecoveryDraft","positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNoThermometer", "stepNoThermometerText", "stepNote", "stepNoteText", "stepPosition-edit", "stepPosition-insert", "stepPosition-move", "stepPractice", "stepProgress", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "storageRecoveryDraft", "storageRecoveryProgress", "storageRecoveryRaw", "storageWarning", "storageWarningText", "tutorialDialog", "tutorialTitle", "tutorialIntro", "tutorialVideo", "tutorialStatus", "tutorialPlay", "tutorialClose", "tutorialHelp", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
+const SHELL_VERSION = "6.6.4";
+const REQUIRED_IDS = ["accountsPanel","accountsScope","accountsLockMessage","kitchenWorkspace","allNotes", "applyPortions", "applyReverse", "backupFile", "baseRecipeContent", "baseRecipeView", "baseYield", "bookStatus", "calcClose", "calcMic", "calcOpen", "calcPanel", "calcRead", "calcResult", "calcRun", "calcStatus", "calcText", "cancelEditor", "cancelNote", "choosePdf", "closeGuided", "dictateNote", "dictateRecipe", "editIngredients", "editNotice", "editRecipe", "editSteps", "editTitle", "editorStatus", "editorTitle", "exportRecipes", "generalNote", "generalNotes", "guidedAmount", "guidedIngredients", "guidedLabel", "guidedName", "guidedNote", "guidedNoteText", "guidedPosition-edit", "guidedPosition-insert", "guidedPosition-move", "guidedPositionActions", "help", "helpPanel", "importRecipes", "ingredientCount", "ingredientList", "ingredientNote", "ingredientNotice", "ingredientNoticeText", "ingredientPractice", "ingredientProgress", "ingredientsView", "moveEarlier", "moveLater", "newRecipe", "next", "nextIngredient", "noteContext", "noteDialog", "noteDialogTitle", "noteKind", "noteRecoveryDraft","noteStatus", "noteText", "parseRecipe", "pdfFile", "portionHeatAdvice", "portionHeatText", "portionNoThermometer", "portionNoThermometerText", "portionStatus", "portionSummary", "positionAmount", "positionAmountGroup", "positionCancel", "positionContext", "positionDestination", "positionDialog", "positionEditFields", "positionInstruction", "positionInstructionGroup", "positionMoveFields", "positionName", "positionNote", "positionRecoveryDraft","positionSave", "positionStatus", "positionTitle", "positionTitleLabel", "previous", "previousIngredient", "readIngredients", "readStep", "recipeAlert", "recipeEdition", "recipeEditor", "recipeSelect", "recipeSourceLink", "recipeSubtitle", "recipeTitle", "repeatIngredient", "reset", "resetPortions", "reverseIngredient", "reverseQuantity", "reverseStatus", "reverseUnit", "saveNote", "saveRecipe", "saveStatus", "schabBake", "schabExtras", "schabFill", "sourceText", "startCooking", "stepAddNote", "stepHeatAdvice", "stepHeatText", "stepIndex", "stepInstruction", "stepLabel", "stepMini", "stepNoThermometer", "stepNoThermometerText", "stepNote", "stepNoteText", "stepPosition-edit", "stepPosition-insert", "stepPosition-move", "stepPractice", "stepProgress", "stepQuantity", "stepQuantityText", "stepTitle", "stepsView", "stopSpeech", "storageRecoveryDraft", "storageRecoveryProgress", "storageRecoveryRaw", "storageWarning", "storageWarningText", "tutorialDialog", "tutorialTitle", "tutorialIntro", "tutorialVideo", "tutorialStatus", "tutorialMute", "tutorialPlay", "tutorialClose", "tutorialHelp", "tabIngredients", "tabSteps", "targetYield", "toggleAuto", "voiceStatus", "voiceToggle", "yieldUnit"];
 // Recovery export is read-only and only offered for nonempty, recognisable book data.
 // Keep the original raw data intact; do not seed, merge, or rewrite localStorage.
 function recoveryGuestRaw(){
@@ -462,7 +462,12 @@ $("saveNote").addEventListener("click",savePracticeNote);$("dictateNote").addEve
 // A separate first-visit flag is never included in the recipe backup or
 // written by startup. The video is only requested after an explicit gesture.
 const TUTORIAL_KEY="kuchnia:tutorial:seen:v1";
-const tutorialDialog=$("tutorialDialog"),tutorialVideo=$("tutorialVideo");
+const tutorialDialog=$("tutorialDialog"),tutorialVideo=$("tutorialVideo"),tutorialMute=$("tutorialMute");
+function syncTutorialMute(){
+ const audible=!tutorialVideo.muted;
+ tutorialMute.setAttribute("aria-pressed",String(audible));
+ tutorialMute.textContent=audible?"Lektor: włączony":"Lektor: wyłączony";
+}
 let tutorialLoaded=false,tutorialOpen=false,tutorialSessionSeen=false;
 function tutorialSeen(){
  if(tutorialSessionSeen)return true;
@@ -476,6 +481,8 @@ function openTutorial(first=false){
  // Do not interrupt a recovery, edit, or an active cooking session on startup.
  if(first&&(ACCOUNTS_CONFIG.enabled&&new URLSearchParams(location.search).has("code")||bookIssue||progressIssue||editorOpen||noteDraft||positionDraft||state.guided||state.tab==="steps"||tutorialSeen()))return;
  tutorialOpen=true;
+ // A new viewing starts with the embedded Polish track audible; the viewer may mute it before playing.
+ tutorialVideo.defaultMuted=false;tutorialVideo.muted=false;syncTutorialMute();
  $("tutorialTitle").textContent=first?"Witaj w Kuchni!":"Film instruktażowy";
  $("tutorialClose").textContent=first?"Przejdź do aplikacji":"Zamknij";
  $("tutorialStatus").textContent="";
@@ -504,12 +511,24 @@ function tutorialUnavailable(){
 function playTutorial(){
  if(!tutorialOpen)return;
  if(typeof navigator!=="undefined"&&navigator.onLine===false){tutorialUnavailable();return;}
- if(!tutorialLoaded){tutorialLoaded=true;tutorialVideo.setAttribute("src","./tutorial.mp4");}
+ if(!tutorialLoaded){
+  // The recorded track must not be heard by cooking voice recognition.
+  // Stop active speech/listening without changing a recipe or cooking progress.
+  if(voiceEnabled)stopVoice();
+  if(currentUtterance)stopSpeech();
+  tutorialLoaded=true;tutorialVideo.setAttribute("src","./tutorial-v664.mp4");
+ }
  tutorialVideo.hidden=false;$("tutorialIntro").hidden=true;$("tutorialPlay").hidden=true;$("tutorialStatus").textContent="";
  try{const playing=tutorialVideo.play();if(playing?.catch)playing.catch(()=>{if(tutorialOpen&&tutorialLoaded)$("tutorialStatus").textContent="Naciśnij przycisk odtwarzania na filmie. Jeśli się nie uruchomi, wróć do instrukcji.";});}catch{tutorialUnavailable()}
 }
 $("tutorialHelp").addEventListener("click",()=>openTutorial(false));
 $("tutorialPlay").addEventListener("click",playTutorial);
+tutorialMute.addEventListener("click",()=>{tutorialVideo.muted=!tutorialVideo.muted;syncTutorialMute()});
+tutorialVideo.addEventListener("volumechange",syncTutorialMute);
+tutorialDialog.addEventListener("close",()=>{if(tutorialOpen)finishTutorial()});
+function pauseTutorialWhenHidden(){if(tutorialLoaded){try{tutorialVideo.pause()}catch{}}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseTutorialWhenHidden()});
+window.addEventListener?.("pagehide",pauseTutorialWhenHidden);
 $("tutorialClose").addEventListener("click",finishTutorial);
 tutorialDialog.addEventListener("cancel",e=>{e.preventDefault();finishTutorial()});
 tutorialVideo.addEventListener("error",()=>{if(tutorialLoaded)tutorialUnavailable()});
@@ -620,7 +639,7 @@ async function configuredSdk(){
  if(!ACCOUNTS_CONFIG.enabled)return undefined;
  if(typeof globalThis.supabase?.createClient==="function")return globalThis.supabase.createClient;
  await new Promise((resolve,reject)=>{
-  const script=document.createElement("script");script.src="./vendor/supabase-2.121.0.js?v=6.6.3";script.onload=resolve;script.onerror=()=>reject(Error("Brak lokalnego modułu logowania."));document.head.append(script);
+  const script=document.createElement("script");script.src="./vendor/supabase-2.121.0.js?v=6.6.4";script.onload=resolve;script.onerror=()=>reject(Error("Brak lokalnego modułu logowania."));document.head.append(script);
  });
  if(typeof globalThis.supabase?.createClient!=="function")throw Error("Nie udało się uruchomić modułu logowania.");
  return globalThis.supabase.createClient;
