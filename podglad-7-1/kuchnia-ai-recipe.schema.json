@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Moja Kuchnia – import pojedynczego przepisu",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "recipe"
+  ],
+  "properties": {
+    "format": {
+      "const": "kuchnia-ai-recipe"
+    },
+    "version": {
+      "const": 1
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "ingredients",
+        "steps"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ingredients": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "amount"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "amount": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "instruction"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "instruction": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            }
+          }
+        },
+        "notice": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Jawne wskazówki dla wszystkich."
+        },
+        "attribution": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Jawny autor / źródło."
+        }
+      }
+    }
+  }
+}

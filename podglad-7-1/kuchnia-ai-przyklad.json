@@ -1,0 +1,10 @@
+{
+  "format": "kuchnia-ai-recipe",
+  "version": 1,
+  "recipe": {
+    "title": "Przykładowa sałatka (dane testowe)",
+    "ingredients": [{"name": "ogórek", "amount": "1 szt."}, {"name": "jogurt naturalny", "amount": "100 g"}],
+    "steps": [{"title":"Przygotuj ogórek","instruction":"Umyj i pokrój ogórek."},{"title":"Połącz składniki","instruction":"Wymieszaj ogórek z jogurtem."}],
+    "notice": "Uwagi osobiste nie trafiają do wspólnej bazy."
+  }
+}

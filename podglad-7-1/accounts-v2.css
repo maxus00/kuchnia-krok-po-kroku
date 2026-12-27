@@ -1,0 +1,28 @@
+/* Add this optional style to existing app theme; no external resource. */
+.hobby-account-v2 {min-width:0;max-width:100%;overflow-wrap:anywhere;scroll-margin-block:1rem}
+.hobby-account-v2 *, .hobby-account-v2 *::before,.hobby-account-v2 *::after {box-sizing:border-box}
+.hobby-v2-actions,.hobby-v2-work{display:grid;gap:.55rem;min-width:0;max-width:100%}
+.hobby-account-v2 h2,.hobby-account-v2 h3,.hobby-account-v2 h4 {margin-block:.45rem;scroll-margin-block:1rem}
+.hobby-account-v2 p{margin-block:.4rem}
+.hobby-account-v2 button {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.hobby-account-v2 input:not([type=checkbox]),.hobby-account-v2 select{display:block;width:100%;max-width:100%;min-height:44px;margin-block:.3rem}
+.hobby-account-v2 input[type=checkbox]{width:1.15em;height:1.15em;margin-inline-end:.65em;vertical-align:middle}
+.hobby-account-v2 label{display:block;padding-block:.3rem;min-width:0}
+.hobby-v2-action-feedback:empty,.hobby-v2-inline-error:empty,.hobby-v2-inline:empty{display:none}
+.hobby-v2-inline-error:not(:empty),.hobby-v2-action-feedback[role=alert]:not(:empty){border-inline-start:4px solid currentColor;padding-inline-start:.6rem;font-weight:600}
+.hobby-v2-card,.hobby-v2-work details{border:1px solid currentColor;border-radius:.7rem;padding:.7rem;max-width:100%;min-width:0}
+.hobby-account-v2 dt{font-weight:600;margin-block-start:.4rem}
+.hobby-account-v2 dd{margin-inline-start:.7rem;min-width:0}
+.hobby-account-v2 summary{cursor:pointer;min-height:44px;padding-block:.55rem;font-weight:600}
+.hobby-account-v2 [hidden]{display:none!important}
+.hobby-account-v2 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media (min-width:760px){.hobby-v2-actions{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.hobby-v2-actions>p,.hobby-v2-actions>details{grid-column:1/-1}}
+
+
+.hobby-v3-conflict{border-inline-start-width:4px}
+.hobby-v3-conflict-field{margin-block:1rem}
+.hobby-v3-conflict-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.hobby-v3-conflict-pair>div{border:1px solid currentColor;border-radius:.5rem;min-width:0;padding:.6rem;overflow-wrap:anywhere}
+.hobby-v3-conflict-pair ol{padding-inline-start:1.2rem}
+.hobby-v3-conflict-done{border-inline-start-color:#168047}
+@media(max-width:350px){.hobby-v3-conflict-pair{grid-template-columns:minmax(0,1fr)}}
