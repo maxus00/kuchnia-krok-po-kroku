@@ -25,3 +25,13 @@
 .hobby-account-panel [role=status]:empty { margin:0; padding:0; }
 
 .hobby-account-panel input[type=checkbox] { width:auto; min-height:0; flex:none; margin-inline-end:.4rem; }
+
+/* Account/login disclosures must stay within the card, including a long
+   provider hostname, emails, recipient codes, or generated previews. */
+.hobby-account-panel { grid-template-columns:minmax(0,1fr); min-inline-size:0; max-inline-size:100%; overflow-wrap:anywhere; }
+.hobby-account-panel :where(div,section,details,summary,p,ul,li,ol,pre,label) { min-inline-size:0; max-inline-size:100%; box-sizing:border-box; }
+.hobby-account-panel :where(button,select,input:not([type=checkbox])) { min-inline-size:0; max-inline-size:100%; box-sizing:border-box; }
+.hobby-account-panel button { white-space:normal; overflow-wrap:anywhere; }
+.hobby-account-panel :where(p,summary,label,li) { overflow-wrap:anywhere; }
+.hobby-account-panel details { inline-size:100%; }
+.hobby-account-panel .hobby-account-actions { min-inline-size:0; }
