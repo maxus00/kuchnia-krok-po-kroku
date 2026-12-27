@@ -1,7 +1,7 @@
-import {previewReconciliation,resolveReconciliation} from "./reconcile.mjs?v=6.6.2";
+import {previewReconciliation,resolveReconciliation} from "./reconcile.mjs?v=6.6.3";
 // Isolated provider-neutral prototype. No network, auth provider, or production secrets.
-import {ORIGINAL,SCHAB_ID,seedSchab,validateRecipe,normalizeNote,LIMITS} from "./recipes.mjs?v=6.6.2";
-import {validPortionConfig} from "./calc.mjs?v=6.6.2";
+import {ORIGINAL,SCHAB_ID,seedSchab,validateRecipe,normalizeNote,LIMITS} from "./recipes.mjs?v=6.6.3";
+import {validPortionConfig} from "./calc.mjs?v=6.6.3";
 const clone=value=>JSON.parse(JSON.stringify(value));
 const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const BOOK="kuchnia:book:v2", PREFIX="kuchnia:scoped:v1:", SNAP_FORMAT="kuchnia-snapshot", MAX_BYTES=5*1024*1024;
@@ -81,6 +81,27 @@ export function normalizeSnapshot(input){
  const cleanProgress={};
  for(const [id,s] of Object.entries(progress)){if(!ids.has(id))throw Error("Postęp obcego przepisu.");cleanProgress[id]=checkedState(s,byId.get(id));}
  return {format:SNAP_FORMAT,version:1,source,book:{...validBook,last:ids.has(book.last)?book.last:ORIGINAL.id,notes,portions},progress:cleanProgress};
+}
+// Summarize the exact payload already frozen by the upload preview. Do not recapture live state.
+export function describeKitchenSnapshot(payload){
+ const b=payload?.book,p=payload?.progress;
+ if(!plain(b)||!Array.isArray(b.recipes)||!Array.isArray(b.notes)||!plain(b.portions)||!plain(p))throw Error("Nie można rozpoznać zakresu pełnej kopii.");
+ const recipes=[b.originalEdition||ORIGINAL,...b.recipes],titles=new Map(recipes.map(r=>[r.id,r.title]));
+ const names=ids=>{const unique=[...new Set(ids)];return unique.slice(0,5).map(id=>titles.get(id)||id).join(", ")+(unique.length>5?" i "+(unique.length-5)+" dalszych":"");};
+ const schab=b.recipes.find(r=>r.id===SCHAB_ID),editedSchab=schab&&!equal(schab,seedSchab([])[0]);
+ const originalChanged=!!b.originalEdition;
+ const own=b.recipes.filter(r=>r.id!==SCHAB_ID);
+ const noteIds=b.notes.map(n=>n.recipeId),portionIds=Object.keys(b.portions),progressIds=Object.keys(p);
+ const inlineNotes=recipes.flatMap(r=>[...r.ingredients,...r.steps].filter(row=>typeof row.note==="string"&&row.note.trim()).map(()=>r.id));
+ return [
+  "Przepisy własne: "+own.length+(own.length?" ("+names(own.map(r=>r.id))+")":"")+".",
+  "Przepisy wbudowane: "+(originalChanged?"zapisana edycja przepisu oryginalnego; ":"oryginał bez zapisanej edycji; ")+(editedSchab?"przepis na schab zmieniony.":"przepis na schab bez wykrytej zmiany."),
+  "Uwagi osobiste: "+b.notes.length+(noteIds.length?" ("+names(noteIds)+")":"")+".",
+  "Uwagi w składnikach i krokach: "+inlineNotes.length+(inlineNotes.length?" ("+names(inlineNotes)+")":"")+".",
+  "Ustawienia porcji: "+portionIds.length+(portionIds.length?" ("+names(portionIds)+")":"")+".",
+  "Zapisany postęp gotowania: "+progressIds.length+(progressIds.length?" ("+names(progressIds)+")":"")+".",
+  "Ostatnio wybrany przepis: "+(titles.get(b.last)||"brak")+"."
+ ];
 }
 export function listRecords(snapshot){
  const s=normalizeSnapshot(snapshot);return recipeList(s.book).map(r=>({id:r.id,localId:r.id,kind:"recipe",title:r.title,ingredientCount:r.ingredients.length,stepCount:r.steps.length,hasPersonalNotes:s.book.notes.some(n=>n.recipeId===r.id),hasProgress:Object.hasOwn(s.progress,r.id),isBuiltIn:r.id===ORIGINAL.id||r.id===SCHAB_ID}));
